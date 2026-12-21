@@ -76,3 +76,28 @@ The deploy script writes `backend/.env` with only two keys: the keeper (permissi
 ## Mainnet reference addresses
 
 See `NEMA_BRIEF.md` §4 (USDT0 SAC, XOXNO controller, Aquarius pool), verified on StellarExpert.
+
+## Supabase migrations
+
+The ordered files in `supabase/migrations` create the application schema and register the
+keeper and housekeeping schedules. For a fresh local project with Docker and the
+[Supabase CLI](https://supabase.com/docs/reference/cli/introduction), run:
+
+```sh
+supabase start
+supabase migration up --local
+psql 'postgresql://postgres:postgres@127.0.0.1:54322/postgres' -v ON_ERROR_STOP=1 -f supabase/tests/access.test.sql
+```
+
+For a hosted project, run `supabase link --project-ref YOUR_PROJECT_REF`, review
+`supabase db push --dry-run`, then run `supabase db push`. A database previously
+initialized by the SQL editor can apply these same migrations. The first preserves
+existing tables and rows. The second updates the two jobs by name.
+
+In the hosted Supabase Vault, add secrets named `nema_app_url` and
+`nema_cron_secret`. Use your deployment's HTTPS origin and the value configured
+as its `CRON_SECRET`. The tick job stays idle until both values exist and reads
+them at call time. Use Vault to rotate the values. Housekeeping runs independently.
+
+Review the jobs in the Supabase Cron dashboard under `nema-tick` and
+`nema-housekeeping`. The access check uses a transaction that rolls back its test rows.

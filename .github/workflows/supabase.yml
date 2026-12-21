@@ -1,0 +1,26 @@
+name: Supabase migrations
+on:
+  pull_request:
+    paths:
+      - 'supabase/**'
+      - '.github/workflows/supabase.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  migrations:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+      - run: supabase db start
+      - run: supabase migration up --local
+      - name: Verify RLS and both scheduled jobs
+        env:
+          PGPASSWORD: postgres
+        run: |
+          url='postgresql://postgres@127.0.0.1:54322/postgres'
+          psql "$url" -v ON_ERROR_STOP=1 -f supabase/tests/access.test.sql
+          test "$(psql "$url" -At -v ON_ERROR_STOP=1 -c "select count(*) from cron.job where jobname in ('nema-tick','nema-housekeeping') and active")" = 2
