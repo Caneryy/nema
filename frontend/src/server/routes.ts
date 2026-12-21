@@ -2,9 +2,11 @@ import { StrKey } from "@stellar/stellar-sdk";
 import { Hono } from "hono";
 import { after } from "next/server";
 import { z } from "zod";
+import { toCsv } from "@/lib/transparency/csv";
 import { indexEvents, indexIfStale, positionSummary, recentActivity } from "./activity";
 import { config } from "./config";
 import { drip, FaucetError } from "./faucet";
+import { daysBefore, DEFAULT_RANGE_DAYS, dailyHistory, MAX_RANGE_DAYS, reconciliation, utcToday } from "./history";
 import { logger } from "./log";
 import { usdt0Stats, yieldSources } from "./mainnet";
 import { history, realizedApy } from "./snapshots";
@@ -67,6 +69,42 @@ app.get("/vault/history", async (c) => {
   const window = RANGES[range];
   const ttl = range === "all" ? 3600 : 300;
   return c.json(await history(window === Infinity ? 0 : Date.now() - window), 200, { "cache-control": cdn(ttl) });
+});
+
+/**
+ * Daily TVL, depositors, net flows and fees for `days` UTC days ending at `to`
+ * (default today). `?format=csv` downloads the same rows.
+ */
+app.get("/transparency/history", async (c) => {
+  const query = z
+    .object({
+      days: z.coerce.number().int().min(1).max(MAX_RANGE_DAYS).default(DEFAULT_RANGE_DAYS),
+      to: z.iso.date().optional(),
+      format: z.enum(["json", "csv"]).default("json"),
+    })
+    .safeParse(c.req.query());
+  if (!query.success) return c.json({ error: "invalid_query", message: `days must be 1-${MAX_RANGE_DAYS}; to is YYYY-MM-DD` }, 400);
+  const today = utcToday();
+  const to = query.data.to && query.data.to < today ? query.data.to : today;
+  const from = daysBefore(to, query.data.days - 1);
+  await indexIfStale()?.catch((err) => log.warn("index failed", String(err)));
+  const { days, totals, skipped } = await dailyHistory(from, to);
+  // A range ending today still changes; a closed range never does.
+  const headers = { "cache-control": cdn(to === today ? 600 : 86_400) };
+  if (query.data.format === "csv") {
+    return c.body(toCsv(days), 200, {
+      ...headers,
+      "content-type": "text/csv; charset=utf-8",
+      "content-disposition": `attachment; filename="nema-vault-history-${from}_${to}.csv"`,
+    });
+  }
+  return c.json({ from, to, days, totals, skipped }, 200, headers);
+});
+
+/** Latest daily aggregate compared with the vault contract, with the drift per figure. */
+app.get("/transparency/reconciliation", async (c) => {
+  await indexIfStale()?.catch((err) => log.warn("index failed", String(err)));
+  return c.json(await reconciliation(), 200, { "cache-control": cdn(60) });
 });
 
 app.get("/vault/activity", async (c) => {

@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
+import { History } from "@/components/transparency/History";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Badge, Card } from "@/components/ui/Card";
 import { config, explorer } from "@/lib/config";
 
 export const metadata: Metadata = {
   title: "Transparency · Nema",
-  description: "Contracts, admin powers and safety parameters of the Nema vault.",
+  description: "Contracts, admin powers, safety parameters and daily history of the Nema vault.",
 };
 
 const contracts = [
@@ -62,6 +63,8 @@ export default function TransparencyPage() {
             unchanged. Rates mirror XOXNO&apos;s live mainnet USDT0 rate.
           </p>
         </Card>
+
+        <History />
 
         <section className="mt-12">
           <h2 className="font-display text-[30px] uppercase">Contracts</h2>

@@ -1,11 +1,11 @@
-/** Indexes vault contract events (deposits, withdrawals, rebalances, harvests) into Supabase. */
+/** Indexes vault contract events (deposits, withdrawals, rebalances, harvests, fee claims) into Supabase. */
 import { type rpc, scValToNative } from "@stellar/stellar-sdk";
 import { db, kv, must, VAULT } from "./db";
 import { server } from "./soroban";
 
 export interface VaultEvent {
   id: string;
-  kind: "deposit" | "withdraw" | "rebalance" | "harvest";
+  kind: "deposit" | "withdraw" | "rebalance" | "harvest" | "fees_claimed";
   account?: string;
   data: Record<string, string>;
   txHash: string;
@@ -21,7 +21,7 @@ interface Row {
   at: string;
 }
 
-const KINDS = new Set<VaultEvent["kind"]>(["deposit", "withdraw", "rebalance", "harvest"]);
+const KINDS = new Set<VaultEvent["kind"]>(["deposit", "withdraw", "rebalance", "harvest", "fees_claimed"]);
 const LOOKBACK_LEDGERS = 100_000; // ~5.8 days, about what testnet RPC retains
 const PAGE_SIZE = 200;
 const MAX_PAGES = 30;
