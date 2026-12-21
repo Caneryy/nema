@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { VaultAlerts } from "@/components/vault/VaultAlerts";
 import { VaultApp } from "@/components/vault/VaultApp";
 
 export const metadata: Metadata = {
@@ -7,5 +8,5 @@ export const metadata: Metadata = {
 };
 
 export default function VaultPage() {
-  return <VaultApp />;
+  return <><VaultApp /><VaultAlerts /></>;
 }

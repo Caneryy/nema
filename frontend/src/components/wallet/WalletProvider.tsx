@@ -17,6 +17,7 @@ interface WalletContextValue {
   connect: () => Promise<void>;
   disconnect: () => Promise<void>;
   sign: (xdr: string) => Promise<string>;
+  signMessage: (message: string) => Promise<string>;
 }
 
 const WalletContext = createContext<WalletContextValue | null>(null);
@@ -112,6 +113,13 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
     [address],
   );
 
+  const signMessage = useCallback(async (message: string) => {
+    const kit = kitRef.current;
+    if (!kit || !address) throw new Error("Connect a wallet first");
+    const { signedMessage } = await kit.signMessage(message, { networkPassphrase: config.networkPassphrase, address });
+    return signedMessage;
+  }, [address]);
+
   const value = useMemo(
     () => ({
       address,
@@ -122,8 +130,9 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
       connect,
       disconnect,
       sign,
+      signMessage,
     }),
-    [address, ready, wrong, walletNetwork, checkNetwork, connect, disconnect, sign],
+    [address, ready, wrong, walletNetwork, checkNetwork, connect, disconnect, sign, signMessage],
   );
   return <WalletContext.Provider value={value}>{children}</WalletContext.Provider>;
 }

@@ -8,6 +8,7 @@ import { config } from "./config";
 import { kv } from "./db";
 import { runKeeper } from "./keeper";
 import { logger } from "./log";
+import { deliverVaultAlerts } from "./vault-alerts";
 import { recordSnapshot } from "./snapshots";
 
 const log = logger("tick");
@@ -24,6 +25,7 @@ export async function tick({ force = false } = {}): Promise<{ ran: boolean; fail
     ["snapshot", recordSnapshot],
     ["activity", indexEvents],
     ...(config.KEEPER_ENABLED ? ([["keeper", runKeeper]] as [string, () => Promise<void>][]) : []),
+    ["vault-alerts", deliverVaultAlerts],
   ];
   // Snapshot and indexer are reads; they go first so the chart never waits on keeper transactions.
   for (const [name, step] of steps) {

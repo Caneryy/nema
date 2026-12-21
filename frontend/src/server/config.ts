@@ -3,6 +3,10 @@ import { z } from "zod";
 import { loadServerDeployment } from "@/config/server-deployment";
 
 const Env = z.object({
+  ALERTS_ORIGIN: z.url().refine((value) => new URL(value).origin === value && value.startsWith("https://")).optional(),
+  ALERTS_FROM_EMAIL: z.string().min(1).optional(),
+  RESEND_API_KEY: z.string().min(1).optional(),
+  ALERTS_SHARE_DROP_BPS: z.coerce.number().int().min(1).max(10_000).default(100),
   KEEPER_SECRET: z.string().startsWith("S").optional(),
   FAUCET_ISSUER_SECRET: z.string().startsWith("S").optional(),
   /** Shared secret for /api/cron/tick (sent by Supabase pg_cron). */

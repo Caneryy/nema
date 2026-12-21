@@ -77,6 +77,16 @@ The deploy script writes `backend/.env` with only two keys: the keeper (permissi
 
 See `NEMA_BRIEF.md` §4 (USDT0 SAC, XOXNO controller, Aquarius pool), verified on StellarExpert.
 
+### Vault alerts
+
+Apply `supabase/migrations/20261222091000_vault_alerts.sql` before enabling
+alerts. Set `ALERTS_ORIGIN` to the canonical HTTPS frontend origin and set
+`ALERTS_FROM_EMAIL` and `RESEND_API_KEY` to a verified email sender. The
+existing maintenance cron detects pause/unpause, peg guard changes, newly
+impaired strategies and share-price drops. `ALERTS_SHARE_DROP_BPS` defaults
+to 100 (1%). A depositor signs a five-minute SEP-53 challenge, then confirms
+their email. Alerts can be turned off from the unsubscribe link in any message.
+
 ## Select a Stellar network
 
 Set `NEMA_NETWORK=testnet` (the default) or `NEMA_NETWORK=mainnet` at runtime.
