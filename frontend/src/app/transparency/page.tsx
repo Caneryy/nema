@@ -1,13 +1,10 @@
-import type { Metadata } from "next";
 import { History } from "@/components/transparency/History";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Badge, Card } from "@/components/ui/Card";
 import { config, explorer } from "@/lib/config";
+import { pages } from "@/lib/seo";
 
-export const metadata: Metadata = {
-  title: "Transparency · Nema",
-  description: "Contracts, admin powers, safety parameters and daily history of the Nema vault.",
-};
+export const metadata = pages.transparency;
 
 
 const adminCan = [

@@ -5,6 +5,7 @@ import { Barlow_Condensed, Bowlby_One, Inter } from "next/font/google";
 import { Footer } from "@/components/layout/Footer";
 import { Nav } from "@/components/layout/Nav";
 import { WalletProvider } from "@/components/wallet/WalletProvider";
+import { pages, siteUrl } from "@/lib/seo";
 import "./globals.css";
 
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
@@ -12,8 +13,8 @@ const comic = Bowlby_One({ variable: "--font-comic", weight: "400", subsets: ["l
 const barlow = Barlow_Condensed({ variable: "--font-barlow", weight: ["600", "700", "800"], subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "Nema · USDT0 Yield Vault",
-  description: "Deposit USDT0, hold nUSDT0, earn while you chill. The first USDT0 yield vault on Stellar.",
+  metadataBase: siteUrl(),
+  ...pages.home,
 };
 
 export const viewport: Viewport = {

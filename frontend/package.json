@@ -7,10 +7,9 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "tsx --test src/lib/*.test.ts",
+    "test": "tsx --test \"src/**/*.test.{ts,tsx}\"",
     "e2e": "tsx scripts/e2e.mts",
     "db:import": "DOTENV_CONFIG_PATH=.env.local tsx scripts/import-json.mts",
-    "test": "tsx --test \"src/**/*.test.ts\"",
     "reconcile": "tsx scripts/reconcile.mts"
   },
   "dependencies": {
