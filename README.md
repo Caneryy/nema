@@ -28,6 +28,7 @@ HackMeridian 2026 · Lisbon. Product decisions live in `NEMA_BRIEF.md`; the buil
 | `contracts/integration-tests` | Vault + adapter + mock lending, with real wallet auth trees |
 | `backend` | Hono API (mainnet stats, yields, vault state, faucet), keeper, event indexer |
 | `frontend` | Next.js 16 app: landing, `/app` vault, `/transparency` |
+| `sdk` | `@nema/earn-sdk`: TypeScript SDK and embeddable `<nema-earn>` widget for wallets (see `sdk/README.md`) |
 | `scripts/deploy-testnet.sh` | Full testnet deployment; writes `deployments/testnet.json` |
 
 ## Run it

@@ -1,0 +1,45 @@
+{
+  "name": "@nema/earn-sdk",
+  "version": "0.1.0",
+  "description": "Embeddable Earn widget and TypeScript SDK for the Nema USDT0 vault on Stellar",
+  "type": "module",
+  "license": "MIT",
+  "sideEffects": [
+    "./dist/widget.js",
+    "./dist/nema-earn.js"
+  ],
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./widget": {
+      "types": "./dist/widget.d.ts",
+      "import": "./dist/widget.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json && node scripts/bundle.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "peerDependencies": {
+    "@stellar/stellar-sdk": "^17.3.0"
+  },
+  "devDependencies": {
+    "@stellar/stellar-sdk": "^17.3.0",
+    "@types/node": "^22.0.0",
+    "esbuild": "^0.25.0",
+    "happy-dom": "^18.0.0",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

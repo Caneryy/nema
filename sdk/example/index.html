@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Nema Earn widget: example integration</title>
+    <style>
+      body { font-family: system-ui, sans-serif; max-width: 40rem; margin: 3rem auto; padding: 0 1rem; color: #222; }
+      /* Theming is plain CSS custom properties on the element (or any ancestor). */
+      nema-earn {
+        --nema-accent: #7c3aed;
+        --nema-accent-fg: #ffffff;
+        --nema-radius: 8px;
+        --nema-font: Georgia, serif;
+      }
+      pre { background: #f4f4f6; padding: 0.75rem; border-radius: 6px; overflow: auto; }
+    </style>
+  </head>
+  <body>
+    <h1>My wallet: Earn tab</h1>
+    <p>
+      Testnet demo. The widget below runs inside this page; the wallet extension signs, this page and the widget never see a key.
+      Serve this folder after <code>npm run build</code> (for example <code>npx serve sdk</code>) and open <code>/example/</code>.
+    </p>
+
+    <nema-earn id="earn" api-url="https://nema.example"></nema-earn>
+
+    <h2>Events</h2>
+    <pre id="log">waiting…</pre>
+
+    <!-- One self-contained file: registers <nema-earn> and bundles the Stellar SDK. -->
+    <script type="module">
+      import "../dist/nema-earn.js";
+      import { StellarWalletsKit } from "https://esm.sh/@creit.tech/stellar-wallets-kit@2.7.1/sdk";
+      import { defaultModules } from "https://esm.sh/@creit.tech/stellar-wallets-kit@2.7.1/modules/utils";
+
+      const PASSPHRASE = "Test SDF Network ; September 2015";
+      StellarWalletsKit.init({ modules: defaultModules(), network: PASSPHRASE });
+
+      // The signer is the only thing the widget needs from your wallet code.
+      const earn = document.getElementById("earn");
+      earn.signer = {
+        async getAddress() {
+          const { address } = await StellarWalletsKit.authModal();
+          return address;
+        },
+        async signTransaction(xdr, { networkPassphrase, address }) {
+          const { signedTxXdr } = await StellarWalletsKit.signTransaction(xdr, { networkPassphrase, address });
+          return signedTxXdr;
+        },
+      };
+
+      const log = document.getElementById("log");
+      for (const name of ["nema-connect", "nema-deposit", "nema-withdraw", "nema-error"]) {
+        earn.addEventListener(name, (e) => {
+          log.textContent = `${name} ${JSON.stringify(e.detail, null, 2)}\n` + (log.textContent === "waiting…" ? "" : log.textContent);
+        });
+      }
+    </script>
+  </body>
+</html>
