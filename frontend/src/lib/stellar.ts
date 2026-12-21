@@ -16,6 +16,7 @@ import {
   type xdr,
 } from "@stellar/stellar-sdk";
 import { config, SLIPPAGE_BPS } from "./config";
+import { applySlippage, planWithdraw, type WithdrawPlan } from "./withdrawPlan";
 
 const { networkPassphrase } = config;
 const horizon = new Horizon.Server(config.horizonUrl);
@@ -96,7 +97,35 @@ async function simulate<T>(op: xdr.Operation): Promise<T> {
 export const previewDeposit = (assets: bigint) => simulate<bigint>(vault.call("preview_deposit", i128(assets)));
 export const previewWithdraw = (shares: bigint) => simulate<bigint>(vault.call("preview_withdraw", i128(shares)));
 
-const withSlippage = (amount: bigint) => (amount * (10_000n - SLIPPAGE_BPS)) / 10_000n;
+const withSlippage = (amount: bigint) => applySlippage(amount, SLIPPAGE_BPS);
+
+/**
+ * `preview_withdraw` for the total, plus the vault's idle cash, strategy list,
+ * impaired list and each healthy strategy's balance, read fresh so the split
+ * follows the same state the contract will unwind. Strategy names come from
+ * the caller; the contract only knows addresses.
+ */
+export async function previewWithdrawPlan(shares: bigint, names: Record<string, string> = {}): Promise<WithdrawPlan> {
+  const [total, idle, infos, impairedList] = await Promise.all([
+    previewWithdraw(shares),
+    simulate<bigint>(vault.call("idle_assets")),
+    simulate<{ address: string }[]>(vault.call("strategies")),
+    simulate<string[]>(vault.call("impaired_strategies")),
+  ]);
+  const strategies = await Promise.all(
+    infos.map(async ({ address: id }) => {
+      const impaired = impairedList.includes(id);
+      return {
+        address: id,
+        name: names[id] ?? "Strategy",
+        impaired,
+        // A healthy strategy that errors here is treated as empty, like the contract's `unwrap_or(0)`.
+        balance: impaired ? 0n : await simulate<bigint>(new Contract(id).call("balance")).catch(() => 0n),
+      };
+    }),
+  );
+  return planWithdraw({ total, idle, strategies, slippageBps: SLIPPAGE_BPS });
+}
 
 /**
  * Vault state can move between simulation and the user's signature (keeper

@@ -290,6 +290,93 @@ fn preview_matches_execution() {
 }
 
 // -------------------------------------------------------------------------
+// Withdrawal sources: the frontend preview mirrors `ensure_liquidity`. These
+// fixtures pin the numbers that frontend/src/lib/withdrawPlan.fixtures.ts
+// replays; change one side and the other must follow.
+// -------------------------------------------------------------------------
+
+/// What one withdrawal did: `preview_withdraw` beforehand, the idle cash and
+/// strategy balances beforehand, the amount paid, and how much each strategy
+/// handed over (in vault order).
+struct Observed {
+    preview: i128,
+    idle_before: i128,
+    balances_before: std::vec::Vec<i128>,
+    paid: i128,
+    unwound: std::vec::Vec<i128>,
+}
+
+fn observe(f: &Fixture, strategies: &[Address], user: &Address, shares: i128) -> Observed {
+    let preview = f.vault.preview_withdraw(&shares);
+    let idle_before = f.vault.idle_assets();
+    let balances_before: std::vec::Vec<i128> = strategies.iter().map(|s| f.asset.balance(s)).collect();
+    let paid = f.vault.withdraw(user, &shares, &0);
+    let unwound = strategies
+        .iter()
+        .zip(&balances_before)
+        .map(|(s, before)| before - f.asset.balance(s))
+        .collect();
+    Observed { preview, idle_before, balances_before, paid, unwound }
+}
+
+/// 1,000 USDT0 deposited with two strategies at 45% each and a 5% buffer:
+/// 100 idle, 450 + 450 deployed.
+fn two_strategy_fixture() -> (Fixture, std::vec::Vec<Address>, Address) {
+    let f = Fixture::new();
+    let a = f.add_strategy(4_500);
+    let b = f.add_strategy(4_500);
+    let user = f.user(1_000 * UNIT);
+    f.vault.deposit(&user, &(1_000 * UNIT), &0);
+    f.vault.rebalance(&a);
+    f.vault.rebalance(&b);
+    (f, std::vec![a, b], user)
+}
+
+#[test]
+fn withdrawal_sources_idle_only() {
+    let (f, strategies, user) = two_strategy_fixture();
+    let o = observe(&f, &strategies, &user, 40 * UNIT);
+    assert_eq!(o.idle_before, 100 * UNIT);
+    assert_eq!(o.balances_before, [450 * UNIT, 450 * UNIT]);
+    assert_eq!((o.preview, o.paid), (40 * UNIT, 40 * UNIT));
+    assert_eq!(o.unwound, [0, 0]);
+}
+
+#[test]
+fn withdrawal_sources_partial_unwind_of_the_first_strategy() {
+    let (f, strategies, user) = two_strategy_fixture();
+    let o = observe(&f, &strategies, &user, 300 * UNIT);
+    assert_eq!((o.preview, o.paid), (300 * UNIT, 300 * UNIT));
+    // 100 idle, the other 200 from the first strategy.
+    assert_eq!(o.unwound, [200 * UNIT, 0]);
+}
+
+#[test]
+fn withdrawal_sources_spill_into_the_second_strategy() {
+    let (f, strategies, user) = two_strategy_fixture();
+    let o = observe(&f, &strategies, &user, 700 * UNIT);
+    assert_eq!((o.preview, o.paid), (700 * UNIT, 700 * UNIT));
+    // 100 idle, the first strategy emptied, 150 from the second.
+    assert_eq!(o.unwound, [450 * UNIT, 150 * UNIT]);
+}
+
+#[test]
+fn withdrawal_sources_skip_an_impaired_strategy() {
+    let (f, strategies, user) = two_strategy_fixture();
+    // The first strategy stops answering and is written down.
+    HoldStrategyClient::new(&f.env, &strategies[0]).set_broken(&true);
+    f.vault.report_unavailable(&strategies[0]);
+    assert_eq!(f.vault.total_assets(), 550 * UNIT);
+
+    // 300 shares are worth 300 * 550 / 1000 = 165 now: 100 idle, 65 from the
+    // healthy second strategy. The impaired one is never asked.
+    let o = observe(&f, &strategies, &user, 300 * UNIT);
+    assert_eq!(o.balances_before, [450 * UNIT, 450 * UNIT]);
+    assert_eq!((o.preview, o.paid), (165 * UNIT, 165 * UNIT));
+    assert_eq!(o.unwound, [0, 65 * UNIT]);
+}
+
+// -------------------------------------------------------------------------
 // Yield and fees
 // -------------------------------------------------------------------------
 

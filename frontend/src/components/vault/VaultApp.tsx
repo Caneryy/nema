@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Badge } from "@/components/ui/Card";
 import { useWallet } from "@/components/wallet/WalletProvider";
@@ -75,6 +75,10 @@ export function VaultApp() {
   const guard = state ? GUARD_BADGE[state.guardStatus] : null;
   const guardTripped = state?.guardStatus === "Depegged" || state?.guardStatus === "Stale";
   const impaired = (state?.impaired?.length ?? 0) > 0;
+  const strategyNames = useMemo(
+    () => Object.fromEntries((state?.strategies ?? []).map((s) => [s.address, s.name])),
+    [state?.strategies],
+  );
 
   return (
     <>
@@ -112,6 +116,7 @@ export function VaultApp() {
               paused={state?.paused ?? false}
               guardTripped={guardTripped}
               impaired={impaired}
+              strategyNames={strategyNames}
               onSettled={refreshAll}
             />
           </div>

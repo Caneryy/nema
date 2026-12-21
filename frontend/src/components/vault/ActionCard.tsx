@@ -12,7 +12,7 @@ import {
   buildDeposit,
   buildWithdraw,
   previewDeposit,
-  previewWithdraw,
+  previewWithdrawPlan,
   submitSoroban,
   type AccountStatus,
 } from "@/lib/stellar";
@@ -20,6 +20,7 @@ import { useTx, type TxPhase } from "./hooks";
 import { TentacleGrip } from "@/components/illustrations/TentacleGrip";
 import { Onboarding } from "./Onboarding";
 import { VaultScene } from "./VaultScene";
+import { WithdrawPreview, type WithdrawPreviewState } from "./WithdrawPreview";
 
 type Mode = "deposit" | "withdraw";
 
@@ -40,6 +41,7 @@ export function ActionCard({
   paused,
   guardTripped,
   impaired = false,
+  strategyNames,
   onSettled,
 }: {
   status: AccountStatus | null;
@@ -47,12 +49,15 @@ export function ActionCard({
   guardTripped: boolean;
   /** A strategy stopped answering: deposits are closed until it recovers. */
   impaired?: boolean;
+  /** Display names by strategy address, for the withdrawal breakdown. */
+  strategyNames?: Record<string, string>;
   onSettled: () => Promise<void>;
 }) {
   const { address, sign, wrongNetwork } = useWallet();
   const [mode, setMode] = useState<Mode>("deposit");
   const [input, setInput] = useState("");
   const [quote, setQuote] = useState<{ key: string; value: bigint } | null>(null);
+  const [breakdown, setBreakdown] = useState<{ key: string; state: WithdrawPreviewState } | null>(null);
   const tx = useTx();
 
   const amount = parseAmount(input);
@@ -62,16 +67,42 @@ export function ActionCard({
   const [inSymbol, outSymbol] = mode === "deposit" ? ["USDT0", "nUSDT0"] : ["nUSDT0", "USDT0"];
   const depositsBlocked = mode === "deposit" && (paused || guardTripped || impaired);
 
-  // Debounced on-chain preview of what the user will receive.
+  // Debounced on-chain preview of what the user will receive. For a
+  // withdrawal it also reads where the money comes from.
   useEffect(() => {
     if (!amount || amount <= 0n) return;
+    let stale = false;
     const handle = setTimeout(() => {
-      (mode === "deposit" ? previewDeposit(amount) : previewWithdraw(amount))
-        .then((value) => setQuote({ key: quoteKey, value }))
-        .catch(() => setQuote(null));
+      if (mode === "deposit") {
+        previewDeposit(amount)
+          .then((value) => !stale && setQuote({ key: quoteKey, value }))
+          .catch(() => !stale && setQuote(null));
+      } else {
+        previewWithdrawPlan(amount, strategyNames)
+          .then((plan) => {
+            if (stale) return;
+            setQuote({ key: quoteKey, value: plan.total });
+            setBreakdown({ key: quoteKey, state: { status: "ready", plan } });
+          })
+          .catch(() => {
+            if (stale) return;
+            setQuote(null);
+            setBreakdown({ key: quoteKey, state: { status: "error" } });
+          });
+      }
     }, 300);
-    return () => clearTimeout(handle);
-  }, [amount, mode, quoteKey]);
+    return () => {
+      stale = true;
+      clearTimeout(handle);
+    };
+  }, [amount, mode, quoteKey, strategyNames]);
+
+  const withdrawPreview: WithdrawPreviewState | null =
+    mode === "withdraw" && amount && amount > 0n
+      ? breakdown?.key === quoteKey
+        ? breakdown.state
+        : { status: "loading" }
+      : null;
 
   const ready = status?.exists && status.hasUsdt0Trustline && status.hasNusdt0Trustline;
   const needsSetup = status && (!ready || (status.usdt0 === 0n && status.nusdt0 === 0n));
@@ -182,6 +213,8 @@ export function ActionCard({
               {preview !== null ? `≈ ${formatAmount(preview, 4)}` : "—"} {outSymbol}
             </span>
           </div>
+
+          {withdrawPreview && amount && amount <= balance && <WithdrawPreview state={withdrawPreview} />}
 
           <TentacleGrip>
             <Button
