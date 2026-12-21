@@ -17,7 +17,7 @@ import {
   rpc,
   scValToNative,
 } from "@stellar/stellar-sdk";
-import deployment from "../src/config/deployment.json" with { type: "json" };
+import deployment from "../src/config/testnet.json" with { type: "json" };
 
 const { networkPassphrase, horizonUrl, rpcUrl, assets, contracts } = deployment;
 const horizon = new Horizon.Server(horizonUrl);

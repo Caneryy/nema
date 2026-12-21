@@ -1,3 +1,4 @@
+import { config } from "@/lib/config";
 import { Hero } from "@/components/landing/Hero";
 import { HowItWorks } from "@/components/landing/HowItWorks";
 import { IdleStats } from "@/components/landing/IdleStats";
@@ -12,7 +13,7 @@ export default function Home() {
       <HowItWorks />
       <YieldSources />
       <Safety />
-      <FinalCta />
+      <FinalCta testnet={config.network === "testnet"} />
     </>
   );
 }

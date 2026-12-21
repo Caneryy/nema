@@ -1,3 +1,4 @@
+import { allowsMockControls } from "../../../frontend/src/config/network.mjs";
 /**
  * Keeper: calls the vault's permissionless maintenance entry points.
  * Holds no privileges; anyone could run it. Each action is its own
@@ -10,7 +11,7 @@ import { invoke, read } from "../lib/soroban.js";
 import { vaultState } from "../services/vault.js";
 
 const log = logger("keeper");
-const { contracts, assets } = config.deployment;
+const { contracts } = config.deployment;
 const BPS = 10_000n;
 const ONE_TOKEN = 10_000_000n;
 /** Skip rebalances smaller than 0.5% of TVL (and below one token). */
@@ -30,7 +31,7 @@ export function keeperKey(): Keypair | undefined {
 
 /** Testnet only: keeps the mock SEP-40 price fresh so the guard stays healthy. */
 async function refreshMockOracle(signer: Keypair) {
-  if (!assets.usdt0.mock) return;
+  if (!allowsMockControls(config.deployment)) return;
   const last = await read<{ timestamp: bigint } | undefined>(contracts.oracle, "lastprice", [oracleAsset]);
   const age = last ? Date.now() / 1000 - Number(last.timestamp) : Infinity;
   if (age < ORACLE_REFRESH_AFTER_S) return;

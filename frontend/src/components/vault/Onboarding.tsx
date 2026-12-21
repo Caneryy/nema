@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { useWallet } from "@/components/wallet/WalletProvider";
+import { config } from "@/lib/config";
+import { allowsMockControls } from "@/config/network.mts";
 import { api } from "@/lib/api";
 import { buildTrustlines, fundWithFriendbot, readableError, submitClassic, type AccountStatus } from "@/lib/stellar";
 
@@ -17,6 +19,8 @@ export function Onboarding({ status, onChange }: { status: AccountStatus; onChan
   const [busy, setBusy] = useState<StepId | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const testnet = config.network === "testnet";
+  const mockFaucet = allowsMockControls(config);
   const trustDone = status.hasUsdt0Trustline && status.hasNusdt0Trustline;
   const steps: { id: StepId; title: string; body: string; done: boolean; action: string }[] = [
     {
@@ -41,10 +45,13 @@ export function Onboarding({ status, onChange }: { status: AccountStatus; onChan
       action: "Get",
     },
   ];
-  const current = steps.find((s) => !s.done)?.id;
+  const availableSteps = steps.filter(step => step.id === "trust" || (step.id === "fund" && testnet) || (step.id === "faucet" && mockFaucet));
+  const current = availableSteps.find(step => !step.done)?.id;
+  if (!testnet && !status.exists) return <p>Activate your Stellar account before adding trustlines.</p>;
+  if (!current && !testnet) return null;
 
   async function act(id: StepId) {
-    if (!address) return;
+    if (!address || (id === "faucet" && !mockFaucet) || (id === "fund" && !testnet)) return;
     setBusy(id);
     setError(null);
     try {
@@ -61,9 +68,9 @@ export function Onboarding({ status, onChange }: { status: AccountStatus; onChan
 
   return (
     <div className="rounded-[4px] border-2 border-dashed border-ink/40 p-4">
-      <div className="label text-[16px] text-clown-deep">✦ Testnet setup</div>
+      <div className="label text-[16px] text-clown-deep">{testnet ? "Testnet setup" : "Set up trustlines"}</div>
       <ol className="mt-3 space-y-3">
-        {steps.map((step, i) => (
+        {availableSteps.map((step, i) => (
           <li key={step.id} className="flex items-center gap-3">
             <span
               className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-[13px] font-bold ${

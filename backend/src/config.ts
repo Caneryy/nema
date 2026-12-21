@@ -1,7 +1,9 @@
 import "dotenv/config";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { Asset, StrKey } from "@stellar/stellar-sdk";
 import { z } from "zod";
+import { parseNetwork, verifyDeployment } from "../../frontend/src/config/network.mjs";
 
 const contractId = z.string().regex(/^C[A-Z2-7]{55}$/);
 const accountId = z.string().regex(/^G[A-Z2-7]{55}$/);
@@ -31,7 +33,8 @@ export type Deployment = z.infer<typeof Deployment>;
 const Env = z.object({
   PORT: z.coerce.number().default(8787),
   CORS_ORIGIN: z.string().default("http://localhost:3000"),
-  DEPLOYMENT_FILE: z.string().default("../deployments/testnet.json"),
+  NEMA_NETWORK: z.enum(["testnet", "mainnet"]).default("testnet"),
+  DEPLOYMENT_FILE: z.string().optional(),
   KEEPER_SECRET: z.string().startsWith("S").optional(),
   FAUCET_ISSUER_SECRET: z.string().startsWith("S").optional(),
   KEEPER_ENABLED: z.stringbool().default(true),
@@ -42,11 +45,19 @@ const Env = z.object({
 });
 
 const env = Env.parse(process.env);
-const deploymentPath = resolve(process.cwd(), env.DEPLOYMENT_FILE);
+const network = parseNetwork(env.NEMA_NETWORK);
+const deploymentPath = resolve(process.cwd(), env.DEPLOYMENT_FILE ?? `../deployments/${network}.json`);
+const deployment = verifyDeployment(Deployment.parse(JSON.parse(readFileSync(deploymentPath, "utf8"))), network, {
+  isValidContract: StrKey.isValidContract,
+  isValidAccount: StrKey.isValidEd25519PublicKey,
+  assetContract: (code, issuer, passphrase) => new Asset(code, issuer).contractId(passphrase),
+});
+
+export const deploymentFile = deploymentPath;
 
 export const config = {
   ...env,
-  deployment: Deployment.parse(JSON.parse(readFileSync(deploymentPath, "utf8"))),
+  deployment,
 };
 
 /** Mainnet references from NEMA_BRIEF.md (verified on StellarExpert). */

@@ -1,3 +1,5 @@
+import { rpc, xdr } from "@stellar/stellar-sdk";
+import { verifyMainnetLedger } from "../../frontend/src/config/network.mjs";
 import { serve } from "@hono/node-server";
 import { app } from "./api/routes.js";
 import { config } from "./config.js";
@@ -7,6 +9,13 @@ import { startKeeper } from "./keeper/keeper.js";
 import { logger } from "./lib/log.js";
 
 const log = logger("nema");
+
+const rpcServer = new rpc.Server(config.deployment.rpcUrl, { timeout: 8_000 });
+await verifyMainnetLedger(
+  config.deployment,
+  async () => (await rpcServer.getNetwork()).passphrase,
+  id => rpcServer.getContractData(id, xdr.ScVal.scvLedgerKeyContractInstance()),
+);
 
 const timers = [startSnapshots(), startActivity()];
 if (config.KEEPER_ENABLED) timers.push(startKeeper());

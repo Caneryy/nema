@@ -5,10 +5,10 @@ import { useWallet } from "@/components/wallet/WalletProvider";
 import { config } from "@/lib/config";
 
 const NETWORK_NAMES: Record<string, string> = { PUBLIC: "Mainnet", TESTNET: "Testnet", FUTURENET: "Futurenet" };
-const ours = config.network === "testnet" ? "Testnet" : "Mainnet";
 
 /** Shown while the connected wallet is on a different network than the vault. */
 export function NetworkWarning() {
+  const ours = config.network === "testnet" ? "Testnet" : "Mainnet";
   const { wrongNetwork, walletNetwork, checkNetwork } = useWallet();
   if (!wrongNetwork) return null;
   const theirs = (walletNetwork && NETWORK_NAMES[walletNetwork.toUpperCase()]) ?? walletNetwork ?? "another network";

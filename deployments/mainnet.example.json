@@ -1,0 +1,15 @@
+{
+  "network": "mainnet",
+  "rpcUrl": "https://your-mainnet-rpc.example",
+  "horizonUrl": "https://horizon.stellar.org",
+  "networkPassphrase": "Public Global Stellar Network ; September 2015",
+  "deployedAt": "",
+  "admin": "",
+  "assets": {
+    "usdt0": { "code": "USDT0", "issuer": "", "contract": "", "mock": false },
+    "nusdt0": { "code": "nUSDT0", "issuer": "", "contract": "" }
+  },
+  "contracts": { "vault": "", "strategyXoxno": "", "lending": "", "oracle": "" },
+  "lending": { "mock": false, "hubId": 1, "spokeId": 1, "aprBps": 0 },
+  "vault": { "feeBps": 1000, "bufferBps": 500, "targetBps": 9500 }
+}

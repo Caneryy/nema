@@ -145,7 +145,7 @@ cat > "$ROOT/deployments/testnet.json" <<EOF
 EOF
 
 mkdir -p "$ROOT/frontend/src/config"
-cp "$ROOT/deployments/testnet.json" "$ROOT/frontend/src/config/deployment.json"
+cp "$ROOT/deployments/testnet.json" "$ROOT/frontend/src/config/testnet.json"
 
 ENV_FILE="$ROOT/backend/.env"
 touch "$ENV_FILE"

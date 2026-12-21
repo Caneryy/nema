@@ -1,6 +1,6 @@
 import "server-only";
 import { z } from "zod";
-import deployment from "@/config/deployment.json";
+import { loadServerDeployment } from "@/config/server-deployment";
 
 const Env = z.object({
   KEEPER_SECRET: z.string().startsWith("S").optional(),
@@ -22,7 +22,7 @@ const env = Env.parse(process.env);
 export const config = {
   ...env,
   supabaseUrl: env.SUPABASE_URL ?? env.NEXT_PUBLIC_SUPABASE_URL,
-  deployment,
+  deployment: loadServerDeployment(),
 };
 
 /** Mainnet references from NEMA_BRIEF.md (verified on StellarExpert). */

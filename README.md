@@ -77,6 +77,24 @@ The deploy script writes `backend/.env` with only two keys: the keeper (permissi
 
 See `NEMA_BRIEF.md` §4 (USDT0 SAC, XOXNO controller, Aquarius pool), verified on StellarExpert.
 
+## Select a Stellar network
+
+Set `NEMA_NETWORK=testnet` (the default) or `NEMA_NETWORK=mainnet` at runtime.
+The standalone backend loads `deployments/<network>.json`; set
+`DEPLOYMENT_FILE` to override that path. The Next.js server ships a default
+testnet record and reads `NEMA_TESTNET_DEPLOYMENT_JSON` or
+`NEMA_MAINNET_DEPLOYMENT_JSON` from its runtime environment. Pass the contents of
+the corresponding deployment file. A mainnet deployment requires a real
+record. Use `deployments/mainnet.example.json` to assemble it after deployment.
+
+The deployment, network passphrase and asset contract IDs must agree. Mainnet
+startup also checks the RPC network and that the listed contract instances exist.
+The browser receives only the public deployment record. Mainnet keeps the
+trustline controls and disables the faucet, Friendbot and mock keeper actions.
+
+Run `cd backend && npx tsx --test test/network-config.test.mts` to test config
+validation with local fixtures, without an RPC connection.
+
 ## Supabase migrations
 
 The ordered files in `supabase/migrations` create the application schema and register the

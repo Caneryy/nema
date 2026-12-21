@@ -1,3 +1,4 @@
+import { allowsMockControls } from "@/config/network.mts";
 /**
  * Testnet-only faucet for mock USDT0. Sends a classic payment from the mock
  * issuer, so the recipient needs a USDT0 trustline first.
@@ -65,7 +66,7 @@ async function send(address: string) {
 }
 
 export async function drip(address: string, ip: string) {
-  if (!config.FAUCET_ISSUER_SECRET || !assets.usdt0.mock) {
+  if (!config.FAUCET_ISSUER_SECRET || !allowsMockControls(config.deployment)) {
     throw new FaucetError("Faucet is disabled", "disabled");
   }
   if (!StrKey.isValidEd25519PublicKey(address)) {

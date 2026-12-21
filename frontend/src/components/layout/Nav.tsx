@@ -9,7 +9,7 @@ export const NAV_LINKS = [
   { href: "/transparency", label: "Transparency" },
 ];
 
-export function Nav() {
+export function Nav({ network }: { network: string }) {
   return (
     <header className="grain relative z-40 bg-ocean">
       <nav className="mx-auto flex h-20 max-w-7xl items-center gap-8 px-5 sm:px-8">
@@ -27,6 +27,9 @@ export function Nav() {
           ))}
         </div>
         <div className="ml-auto flex items-center gap-3 md:ml-0">
+          <span className="rounded border border-paper/50 px-2 py-1 text-xs text-paper">
+            {network === "mainnet" ? "Mainnet" : "Testnet"}
+          </span>
           <NavAction />
           <MobileMenu links={NAV_LINKS} />
         </div>

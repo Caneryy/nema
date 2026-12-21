@@ -78,12 +78,12 @@ export function Safety() {
   );
 }
 
-export function FinalCta() {
+export function FinalCta({ testnet }: { testnet: boolean }) {
   return (
     <section className="grain bg-clown">
       <div className="mx-auto flex max-w-7xl flex-col items-center gap-10 px-5 py-20 sm:px-8 sm:py-24 lg:flex-row">
         <Reveal className="flex-1">
-          <p className="font-display text-[22px] uppercase text-ink sm:text-[28px]">Testnet is open</p>
+          <p className="font-display text-[22px] uppercase text-ink sm:text-[28px]">{testnet ? "Testnet is open" : "The Stellar vault"}</p>
           <h2 className="mt-4">
             <Tape seed={41} tilt={-1}>
               <span className="block px-5 py-3 font-display text-[48px] uppercase leading-[0.9] text-clown sm:px-8 sm:py-5 sm:text-[92px]">
@@ -94,7 +94,7 @@ export function FinalCta() {
             </Tape>
           </h2>
           <p className="label mt-8 max-w-lg text-[22px] leading-tight text-ink">
-            Grab mock USDT0, deposit, watch the share price climb, withdraw. Two minutes, start to finish.
+            {testnet ? "Try a deposit and withdrawal using test USDT0." : "Deposit USDT0 and redeem your vault shares from your Stellar wallet."}
           </p>
           <ButtonLink href="/app" size="lg" variant="secondary" seed={13} className="mt-8">
             Open the vault
