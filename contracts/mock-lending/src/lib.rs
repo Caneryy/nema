@@ -105,9 +105,21 @@ impl MockLending {
         let token = TokenClient::new(&env, &market.asset);
 
         let (id, mut account) = if account_id == 0 {
-            let id: u64 = env.storage().instance().get(&DataKey::NextAccountId).unwrap();
-            env.storage().instance().set(&DataKey::NextAccountId, &(id + 1));
-            (id, Account { owner: caller.clone(), scaled: 0 })
+            let id: u64 = env
+                .storage()
+                .instance()
+                .get(&DataKey::NextAccountId)
+                .unwrap();
+            env.storage()
+                .instance()
+                .set(&DataKey::NextAccountId, &(id + 1));
+            (
+                id,
+                Account {
+                    owner: caller.clone(),
+                    scaled: 0,
+                },
+            )
         } else {
             (account_id, owned_account(&env, account_id, &caller)?)
         };
@@ -171,7 +183,9 @@ impl MockLending {
         paid.push_back((hub_key(&market), amount));
 
         if account.scaled == 0 {
-            env.storage().persistent().remove(&DataKey::Account(account_id));
+            env.storage()
+                .persistent()
+                .remove(&DataKey::Account(account_id));
         } else {
             save_account(&env, account_id, &account);
         }

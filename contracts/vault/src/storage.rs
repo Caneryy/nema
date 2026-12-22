@@ -95,12 +95,23 @@ macro_rules! value {
 value!(admin, set_admin, DataKey::Admin, Address);
 value!(asset, set_asset, DataKey::Asset, Address);
 value!(share_token, set_share_token, DataKey::ShareToken, Address);
-value!(fee_recipient, set_fee_recipient, DataKey::FeeRecipient, Address);
+value!(
+    fee_recipient,
+    set_fee_recipient,
+    DataKey::FeeRecipient,
+    Address
+);
 value!(fee_bps, set_fee_bps, DataKey::FeeBps, u32);
 value!(buffer_bps, set_buffer_bps, DataKey::BufferBps, u32);
 value!(timelock, set_timelock, DataKey::Timelock, u64);
 value!(paused, set_paused, DataKey::Paused, bool, false);
-value!(total_shares, set_total_shares, DataKey::TotalShares, i128, 0);
+value!(
+    total_shares,
+    set_total_shares,
+    DataKey::TotalShares,
+    i128,
+    0
+);
 value!(high_water, set_high_water, DataKey::HighWater, i128, 0);
 value!(fee_shares, set_fee_shares, DataKey::FeeShares, i128, 0);
 

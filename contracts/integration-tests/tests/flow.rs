@@ -42,19 +42,36 @@ impl World {
         let asset = asset_sac.address();
         let asset_admin = StellarAssetClient::new(&env, &asset);
 
-        let lending_id = env.register(MockLending, (admin.clone(), HUB_ID, asset.clone(), XOXNO_APR_BPS));
+        let lending_id = env.register(
+            MockLending,
+            (admin.clone(), HUB_ID, asset.clone(), XOXNO_APR_BPS),
+        );
         // Reserve that pays the mock interest.
         asset_admin.mint(&lending_id, &(1_000_000 * UNIT));
 
         let vault_id = env.register(
             NemaVault,
-            (admin.clone(), asset.clone(), share_sac.address(), admin.clone(), 1_000u32, 500u32, 0u64),
+            (
+                admin.clone(),
+                asset.clone(),
+                share_sac.address(),
+                admin.clone(),
+                1_000u32,
+                500u32,
+                0u64,
+            ),
         );
         StellarAssetClient::new(&env, &share_sac.address()).set_admin(&vault_id);
 
         let strategy_id = env.register(
             XoxnoStrategy,
-            (vault_id.clone(), asset.clone(), lending_id.clone(), HUB_ID, SPOKE_ID),
+            (
+                vault_id.clone(),
+                asset.clone(),
+                lending_id.clone(),
+                HUB_ID,
+                SPOKE_ID,
+            ),
         );
 
         let vault = NemaVaultClient::new(&env, &vault_id);
@@ -151,7 +168,10 @@ fn deposit_earn_withdraw_through_xoxno() {
     assert!(fee_shares > 0);
     // Holders keep 90% of the profit.
     let price = w.vault.share_price();
-    assert!(price > UNIT + 64_000 && price < UNIT + 65_500, "price {price}");
+    assert!(
+        price > UNIT + 64_000 && price < UNIT + 65_500,
+        "price {price}"
+    );
 
     // Withdrawal must reach into XOXNO for everything beyond the buffer.
     let out = w.withdraw(&user, shares);
@@ -241,5 +261,8 @@ fn many_users_share_yield_pro_rata() {
     assert!(alice_gain > 0);
     // Bob put in 3x as much. Alice, the first depositor, funded the locked
     // shares (plus the few stroops of yield they earn) and nothing more.
-    assert!((bob_gain - 3 * alice_gain).abs() <= 3 * (LOCKED_SHARES + 10), "{alice_gain} vs {bob_gain}");
+    assert!(
+        (bob_gain - 3 * alice_gain).abs() <= 3 * (LOCKED_SHARES + 10),
+        "{alice_gain} vs {bob_gain}"
+    );
 }

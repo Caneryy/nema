@@ -1,0 +1,145 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      contracts: ${{ steps.filter.outputs.contracts }}
+      backend: ${{ steps.filter.outputs.backend }}
+      frontend: ${{ steps.filter.outputs.frontend }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            contracts:
+              - 'contracts/**'
+              - '.github/workflows/ci.yml'
+            backend:
+              - 'backend/**'
+              - 'frontend/src/config/**'
+              - '.github/workflows/ci.yml'
+            frontend:
+              - 'frontend/**'
+              - '.github/workflows/ci.yml'
+
+  contracts:
+    needs: changes
+    if: github.event_name == 'push' || needs.changes.outputs.contracts == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: contracts
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+          targets: wasm32v1-none
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: contracts -> target
+      - name: Install Stellar CLI
+        working-directory: .
+        env:
+          STELLAR_CLI_VERSION: "30.1.0"
+        run: |
+          curl -fsSL "https://github.com/stellar/stellar-cli/releases/download/v${STELLAR_CLI_VERSION}/stellar-cli-${STELLAR_CLI_VERSION}-x86_64-unknown-linux-gnu.tar.gz" \
+            | tar -xz
+          sudo install stellar /usr/local/bin/stellar
+          stellar --version
+      - name: cargo fmt
+        run: cargo fmt --check
+      - name: cargo clippy
+        run: cargo clippy --locked --all-targets -- -D warnings
+      - name: cargo test
+        run: cargo test --locked
+      - name: stellar contract build
+        run: stellar contract build --locked
+      - name: Check Wasm size and record artifacts
+        working-directory: .
+        run: |
+          set -euo pipefail
+          # Mainnet/testnet contract_max_size_bytes (128 KiB) as of 2026-12.
+          limit=131072
+          dir=contracts/target/wasm32v1-none/release
+          out=wasm-artifact
+          mkdir -p "$out"
+          : > "$out/wasm-sizes.txt"
+          found=0
+          for wasm in "$dir"/*.wasm; do
+            [ -e "$wasm" ] || continue
+            found=1
+            size=$(wc -c < "$wasm" | tr -d ' ')
+            name=$(basename "$wasm")
+            printf '%s %s\n' "$name" "$size" | tee -a "$out/wasm-sizes.txt"
+            cp "$wasm" "$out/"
+            if [ "$size" -gt "$limit" ]; then
+              echo "::error file=$name::$name is $size bytes; Soroban limit is $limit"
+              exit 1
+            fi
+          done
+          if [ "$found" -eq 0 ]; then
+            echo "no .wasm files produced under $dir"
+            exit 1
+          fi
+          echo "All contracts are within the ${limit}-byte Soroban Wasm size limit."
+          cat "$out/wasm-sizes.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: contract-wasm
+          path: wasm-artifact/
+          if-no-files-found: error
+
+  backend:
+    needs: changes
+    if: github.event_name == 'push' || needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+
+  frontend:
+    needs: changes
+    if: github.event_name == 'push' || needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    env:
+      NEXT_PUBLIC_SITE_URL: http://localhost:3000
+      NEXT_PUBLIC_API_URL: http://localhost:8787
+      NEMA_NETWORK: testnet
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build

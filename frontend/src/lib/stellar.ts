@@ -108,9 +108,9 @@ const withSlippage = (amount: bigint) => applySlippage(amount, SLIPPAGE_BPS);
 export async function previewWithdrawPlan(shares: bigint, names: Record<string, string> = {}): Promise<WithdrawPlan> {
   const [total, idle, infos, impairedList] = await Promise.all([
     previewWithdraw(shares),
-    simulate<bigint>(vault.call("idle_assets")),
-    simulate<{ address: string }[]>(vault.call("strategies")),
-    simulate<string[]>(vault.call("impaired_strategies")),
+    simulate<bigint>(vault().call("idle_assets")),
+    simulate<{ address: string }[]>(vault().call("strategies")),
+    simulate<string[]>(vault().call("impaired_strategies")),
   ]);
   const strategies = await Promise.all(
     infos.map(async ({ address: id }) => {
