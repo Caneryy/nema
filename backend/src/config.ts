@@ -24,9 +24,11 @@ const Deployment = z.object({
     strategyXoxno: contractId,
     lending: contractId,
     oracle: contractId,
+    strategyAquarius: contractId.optional(),
+    aquariusPool: contractId.optional(),
   }),
   lending: z.object({ mock: z.boolean(), hubId: z.number(), spokeId: z.number(), aprBps: z.number() }),
-  vault: z.object({ feeBps: z.number(), bufferBps: z.number(), targetBps: z.number() }),
+  vault: z.object({ feeBps: z.number(), bufferBps: z.number(), targetBps: z.number(), aquariusTargetBps: z.number().optional() }),
 });
 export type Deployment = z.infer<typeof Deployment>;
 

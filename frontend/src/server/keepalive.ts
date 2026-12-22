@@ -35,11 +35,13 @@ const MIN_STEP = 720;
 const CONTRACTS = [
   contracts.vault,
   contracts.strategyXoxno,
+  contracts.strategyAquarius,
+  contracts.aquariusPool,
   contracts.lending,
   contracts.oracle,
   assets.usdt0.contract,
   assets.nusdt0.contract,
-];
+].filter((id): id is string => Boolean(id));
 
 /** Ledger key of a contract's code, from its wasm hash (LedgerEntryType 7 + hash). */
 const codeKey = (hash: Uint8Array) =>

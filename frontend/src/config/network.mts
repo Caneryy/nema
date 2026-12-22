@@ -22,9 +22,16 @@ type Deployment = {
     usdt0: { code: string; issuer: string; contract: string; mock: boolean };
     nusdt0: { code: string; issuer: string; contract: string };
   };
-  contracts: { vault: string; strategyXoxno: string; lending: string; oracle: string };
+  contracts: {
+    vault: string;
+    strategyXoxno: string;
+    lending: string;
+    oracle: string;
+    strategyAquarius?: string;
+    aquariusPool?: string;
+  };
   lending: { mock: boolean; hubId: number; spokeId: number; aprBps: number };
-  vault: { feeBps: number; bufferBps: number; targetBps: number };
+  vault: { feeBps: number; bufferBps: number; targetBps: number; aquariusTargetBps?: number };
 };
 
 export type { Deployment };
@@ -45,6 +52,10 @@ export function verifyDeployment(deployment: Deployment, network: NemaNetwork, s
   if (!deployment.admin || !stellar.isValidAccount(deployment.admin)) throw new Error("Invalid deployment admin.");
   for (const key of ["vault", "strategyXoxno", "lending", "oracle"] as const) {
     if (!stellar.isValidContract(deployment.contracts[key])) throw new Error(`Invalid ${key} contract ID.`);
+  }
+  for (const key of ["strategyAquarius", "aquariusPool"] as const) {
+    const id = deployment.contracts[key];
+    if (id && !stellar.isValidContract(id)) throw new Error(`Invalid ${key} contract ID.`);
   }
   for (const asset of [deployment.assets.usdt0, deployment.assets.nusdt0]) {
     if (!stellar.isValidAccount(asset.issuer) || asset.contract !== stellar.assetContract(asset.code, asset.issuer, passphrases[network])) {
@@ -68,7 +79,7 @@ export async function verifyMainnetLedger(
 ) {
   if (deployment.network !== "mainnet") return;
   if (await readNetwork() !== deployment.networkPassphrase) throw new Error("RPC reports a different network.");
-  const contracts = [...Object.entries(deployment.contracts),
+  const contracts = [...Object.entries(deployment.contracts).filter((entry): entry is [string, string] => Boolean(entry[1])),
     ["USDT0", deployment.assets.usdt0.contract],
     ["nUSDT0", deployment.assets.nusdt0.contract],
   ] as [string, string][];

@@ -38,6 +38,12 @@ export default function TransparencyPage() {
   const contracts = [
     { name: "Nema Vault", id: config.contracts.vault, note: "Holds deposits, mints and burns nUSDT0" },
     { name: "XOXNO Strategy", id: config.contracts.strategyXoxno, note: "Supplies USDT0 to the lending controller" },
+    ...(config.contracts.strategyAquarius
+      ? [{ name: "Aquarius Strategy", id: config.contracts.strategyAquarius, note: "Single-sided USDT0 liquidity on the Aquarius pool" }]
+      : []),
+    ...(config.contracts.aquariusPool
+      ? [{ name: "Aquarius pool", id: config.contracts.aquariusPool, note: testnet ? "Aquarius-compatible mock on testnet" : "USDT0/USDC AMM pool" }]
+      : []),
     { name: "nUSDT0 (SAC)", id: config.assets.nusdt0.contract, note: "Admin is the vault; issuer key disabled" },
     { name: "USDT0 (SAC)", id: config.assets.usdt0.contract, note: testnet ? "Mock on testnet" : "USDT0 asset" },
     { name: "Lending market", id: config.contracts.lending, note: testnet ? "XOXNO-compatible mock on testnet" : "XOXNO lending controller" },

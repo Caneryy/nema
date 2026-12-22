@@ -2,6 +2,7 @@
 
 import { Badge, Card, Skeleton } from "@/components/ui/Card";
 import type { VaultState } from "@/lib/api";
+import { config } from "@/lib/config";
 import { formatAmount } from "@/lib/format";
 
 /** Where the vault's USDT0 sits right now, and what each slice earns. */
@@ -17,6 +18,11 @@ export function Allocation({ vault }: { vault?: VaultState }) {
 
   const total = BigInt(vault.totalAssets);
   const idleBps = total > 0n ? Number((BigInt(vault.idleAssets) * 10_000n) / total) : 0;
+  const aquariusConfigured = Boolean(config.contracts.strategyAquarius);
+  const aquariusListed = vault.strategies.some(
+    (s) => s.address === config.contracts.strategyAquarius || s.name.startsWith("Aquarius"),
+  );
+  const aquariusLive = aquariusConfigured || aquariusListed;
   const rows = [
     ...vault.strategies.map((s) => ({
       key: s.address,
@@ -27,6 +33,17 @@ export function Allocation({ vault }: { vault?: VaultState }) {
       apr: s.aprBps / 100,
       color: "bg-ocean",
     })),
+    ...(aquariusConfigured && !aquariusListed
+      ? [{
+          key: config.contracts.strategyAquarius!,
+          name: "Aquarius USDT0/USDC LP",
+          detail: "Configured · waiting for vault activation",
+          bps: 0,
+          amount: "0",
+          apr: 0,
+          color: "bg-ocean",
+        }]
+      : []),
     {
       key: "idle",
       name: "Instant-withdrawal buffer",
@@ -67,14 +84,16 @@ export function Allocation({ vault }: { vault?: VaultState }) {
             </div>
           </li>
         ))}
-        <li className="flex items-center gap-3 py-3 opacity-60">
-          <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-line" />
-          <div className="min-w-0 flex-1">
-            <div className="text-[15px] font-medium">Aquarius USDT0/USDC LP</div>
-            <div className="text-[12px] text-muted">Concentrated liquidity + AQUA rewards</div>
-          </div>
-          <Badge tone="clown">Next</Badge>
-        </li>
+        {!aquariusLive && (
+          <li className="flex items-center gap-3 py-3 opacity-60">
+            <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-line" />
+            <div className="min-w-0 flex-1">
+              <div className="text-[15px] font-medium">Aquarius USDT0/USDC LP</div>
+              <div className="text-[12px] text-muted">Concentrated liquidity + AQUA rewards</div>
+            </div>
+            <Badge tone="clown">Next</Badge>
+          </li>
+        )}
       </ul>
     </Card>
   );
