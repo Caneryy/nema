@@ -21,12 +21,28 @@ pub fn mul_div_floor(a: i128, b: i128, c: i128) -> Result<i128, VaultError> {
         .ok_or(VaultError::ArithmeticOverflow)
 }
 
-pub fn assets_to_shares(assets: i128, total_assets: i128, total_shares: i128) -> Result<i128, VaultError> {
-    mul_div_floor(assets, total_shares + VIRTUAL_SHARES, total_assets + VIRTUAL_ASSETS)
+pub fn assets_to_shares(
+    assets: i128,
+    total_assets: i128,
+    total_shares: i128,
+) -> Result<i128, VaultError> {
+    mul_div_floor(
+        assets,
+        total_shares + VIRTUAL_SHARES,
+        total_assets + VIRTUAL_ASSETS,
+    )
 }
 
-pub fn shares_to_assets(shares: i128, total_assets: i128, total_shares: i128) -> Result<i128, VaultError> {
-    mul_div_floor(shares, total_assets + VIRTUAL_ASSETS, total_shares + VIRTUAL_SHARES)
+pub fn shares_to_assets(
+    shares: i128,
+    total_assets: i128,
+    total_shares: i128,
+) -> Result<i128, VaultError> {
+    mul_div_floor(
+        shares,
+        total_assets + VIRTUAL_ASSETS,
+        total_shares + VIRTUAL_SHARES,
+    )
 }
 
 pub fn bps_of(amount: i128, bps: u32) -> Result<i128, VaultError> {

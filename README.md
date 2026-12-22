@@ -1,5 +1,7 @@
 # Nema — USDT0 yield vault on Stellar
 
+[![CI](https://github.com/Nema-Stellar/nema/actions/workflows/ci.yml/badge.svg)](https://github.com/Nema-Stellar/nema/actions/workflows/ci.yml)
+
 Deposit USDT0, receive **nUSDT0**, earn yield from XOXNO lending. Non-custodial: the team never holds funds, and withdrawals can never be paused.
 
 HackMeridian 2026 · Lisbon. Product decisions live in `NEMA_BRIEF.md`; the build plan is in `PLAN.md`.
