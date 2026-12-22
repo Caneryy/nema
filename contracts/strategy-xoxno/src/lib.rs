@@ -55,7 +55,14 @@ pub struct XoxnoStrategy;
 
 #[contractimpl]
 impl XoxnoStrategy {
-    pub fn __constructor(env: Env, vault: Address, asset: Address, controller: Address, hub_id: u32, spoke_id: u32) {
+    pub fn __constructor(
+        env: Env,
+        vault: Address,
+        asset: Address,
+        controller: Address,
+        hub_id: u32,
+        spoke_id: u32,
+    ) {
         let pool = ControllerClient::new(&env, &controller).get_pool_address();
         let config = Config {
             vault,
@@ -148,7 +155,12 @@ impl Strategy for XoxnoStrategy {
         let request = if full { 0 } else { amount };
 
         let paid = client
-            .withdraw(&env.current_contract_address(), &id, &vec![&env, (key.clone(), request)], &Some(to))
+            .withdraw(
+                &env.current_contract_address(),
+                &id,
+                &vec![&env, (key.clone(), request)],
+                &Some(to),
+            )
             .iter()
             .filter(|(k, _)| *k == key)
             .map(|(_, v)| v)
@@ -172,7 +184,10 @@ fn config(env: &Env) -> Config {
 }
 
 fn account_id(env: &Env) -> u64 {
-    env.storage().instance().get(&DataKey::AccountId).unwrap_or(0)
+    env.storage()
+        .instance()
+        .get(&DataKey::AccountId)
+        .unwrap_or(0)
 }
 
 fn controller<'a>(env: &'a Env, cfg: &Config) -> ControllerClient<'a> {

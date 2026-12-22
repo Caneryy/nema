@@ -13,5 +13,7 @@ soroban-sdk = { workspace = true, features = ["testutils"] }
 nema-interfaces = { workspace = true }
 nema-vault = { path = "../vault" }
 nema-strategy-xoxno = { path = "../strategy-xoxno" }
+nema-strategy-aquarius = { path = "../strategy-aquarius" }
 nema-mock-lending = { path = "../mock-lending" }
+nema-mock-aquarius = { path = "../mock-aquarius" }
 nema-mock-oracle = { path = "../mock-oracle" }

@@ -4,7 +4,9 @@
  * transaction to stay inside Soroban resource limits.
  */
 import { Keypair, nativeToScVal, xdr } from "@stellar/stellar-sdk";
-import { keepAlive } from "./keepalive";
+import { keepAlive, minLedgersLeft } from "./keepalive";
+import { alertIfFailures, alertIfTtlNearExpiry, recordStepFailure, recordStepSuccess } from "./keeper-alerts";
+import type { KeeperStep } from "./keeper-health";
 import { logger } from "./log";
 import { watchRisk } from "./risk";
 import { allowsMockControls, getConfig } from "./runtime";
@@ -74,7 +76,26 @@ async function rebalanceIfDrifted(signer: Keypair) {
 export async function nudgeRebalance() {
   const signer = keeperKey();
   if (!signer || !(await kv.lease("rebalance-nudge", 60_000))) return;
-  await rebalanceIfDrifted(signer);
+  try {
+    await rebalanceIfDrifted(signer);
+    await recordStepSuccess("rebalance");
+  } catch (err) {
+    const record = await recordStepFailure("rebalance", err);
+    await alertIfFailures("rebalance", record);
+    throw err;
+  }
+}
+
+async function runTracked(name: KeeperStep, step: () => Promise<void | "skipped">) {
+  try {
+    const result = await step();
+    // Skipped steps (e.g. harvest not due) must not look like a fresh success.
+    if (result !== "skipped") await recordStepSuccess(name);
+  } catch (err) {
+    const record = await recordStepFailure(name, err);
+    await alertIfFailures(name, record);
+    log.error(`${name} failed`, String(err));
+  }
 }
 
 export async function runKeeper() {
@@ -84,7 +105,7 @@ export async function runKeeper() {
     return;
   }
   const { contracts } = getConfig().deployment;
-  const steps: [string, () => Promise<void>][] = [
+  const steps: [KeeperStep, () => Promise<void | "skipped">][] = [
     // First, so nothing after it (nor any user) pays a large rent gap.
     ["keepalive", async () => void (await keepAlive(signer))],
     // Before rebalancing: a strategy that stopped answering must be reported first.
@@ -93,7 +114,7 @@ export async function runKeeper() {
     [
       "harvest",
       async () => {
-        if (!(await due("harvest", HARVEST_EVERY_MS))) return;
+        if (!(await due("harvest", HARVEST_EVERY_MS))) return "skipped";
         const { result } = await invoke(signer, contracts.vault, "harvest");
         await kv.set("keeper:harvest", { at: Date.now() });
         log.info(`harvested, fee shares minted: ${result}`);
@@ -104,7 +125,15 @@ export async function runKeeper() {
 
   // Steps are independent; one failing must not block the others.
   for (const [name, step] of steps) {
-    await step().catch((err) => log.error(`${name} failed`, String(err)));
+    await runTracked(name, step);
+  }
+
+  // TTL check runs even when keepalive "succeeded" but left a short window.
+  try {
+    const left = await minLedgersLeft();
+    await alertIfTtlNearExpiry(left);
+  } catch (err) {
+    log.warn("ttl check failed", String(err));
   }
 }
 

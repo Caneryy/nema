@@ -8,6 +8,14 @@ export interface ServerConfig {
   FAUCET_AMOUNT: number;
   RISK_WEBHOOK_URL?: string;
   KEEPER_ENABLED: boolean;
+  /** Webhook for keeper health alerts; falls back to RISK_WEBHOOK_URL. */
+  KEEPER_ALERT_WEBHOOK_URL?: string;
+  /** Consecutive step failures before a health alert fires. */
+  KEEPER_ALERT_FAIL_THRESHOLD: number;
+  /** Alert when any watched contract has this many ledgers of TTL left, or fewer. */
+  KEEPER_TTL_ALERT_LEDGERS: number;
+  /** Minimum ms between identical keeper health alerts. */
+  KEEPER_ALERT_COOLDOWN_MS: number;
 }
 
 let current: ServerConfig | undefined;

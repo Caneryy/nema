@@ -1,9 +1,19 @@
 /** Indexes vault contract events (deposits, withdrawals, rebalances, harvests, fee claims). */
 import { type rpc, scValToNative } from "@stellar/stellar-sdk";
+import {
+  UNIT,
+  computeCostBasis,
+  eventsToCsv,
+  valueSeries,
+  type CostBasisEvent,
+  type ValuePoint,
+} from "./costBasis";
 import { logger } from "./log";
 import { getConfig } from "./runtime";
+import { history as sharePriceHistory } from "./snapshots";
 import { getRpc } from "./soroban";
-import { getStore, type VaultEvent } from "./store";
+import { getStore, kv, type VaultEvent } from "./store";
+import { position, vaultState } from "./vault";
 
 export type { VaultEvent };
 
@@ -96,22 +106,98 @@ export interface PositionSummary {
   /** All-time nUSDT0 received / returned, in stroops. */
   sharesIn: string;
   sharesOut: string;
+  /** Remaining cost basis of held shares (average-cost), in stroops. */
+  costBasis: string;
+  /** What remaining shares are worth at the live share price. */
+  currentValue: string;
+  /** Profit locked in via withdrawals. */
+  realizedYield: string;
+  /** currentValue − costBasis. */
+  unrealizedYield: string;
+  /** realizedYield + unrealizedYield (earned to date). */
+  earnedToDate: string;
   firstAt: string | null;
-  /** Every deposit and withdrawal, oldest first (for the earnings chart). */
+  /**
+   * True when indexed events cannot explain the on-chain balance, or when the
+   * indexer recorded an RPC retention gap (see issue #8).
+   */
+  historyIncomplete: boolean;
+  /** Position value over time from share-price snapshots (for the chart + text alt). */
+  valueSeries: Array<{ t: number; value: string; netInvested: string; shares: string }>;
+  /** Every deposit and withdrawal, oldest first (for the earnings chart / CSV). */
   events: VaultEvent[];
+}
+
+interface ActivityGap {
+  fromLedger?: number;
+  toLedger?: number;
+  at?: string;
+}
+
+function toCostEvents(events: VaultEvent[]): CostBasisEvent[] {
+  return events
+    .filter((e): e is VaultEvent & { kind: "deposit" | "withdraw" } => e.kind === "deposit" || e.kind === "withdraw")
+    .map((e) => ({
+      kind: e.kind,
+      assets: BigInt(e.data.assets ?? "0"),
+      shares: BigInt(e.data.shares ?? "0"),
+      at: e.at,
+    }));
+}
+
+function serializePoints(points: ValuePoint[]) {
+  return points.map((p) => ({
+    t: p.t,
+    value: p.value.toString(),
+    netInvested: p.netInvested.toString(),
+    shares: p.shares.toString(),
+  }));
+}
+
+/** True when the indexer left a gap marker, or on-chain shares disagree with events. */
+async function detectIncompleteHistory(indexedShares: bigint, account: string): Promise<boolean> {
+  const gaps = await kv.get<ActivityGap[]>("activity_gaps");
+  if (gaps && gaps.length > 0) return true;
+  try {
+    const live = await position(account);
+    return live.shares !== indexedShares;
+  } catch {
+    return false;
+  }
 }
 
 /** A wallet's lifetime totals with the vault, from its indexed events. */
 export async function positionSummary(account: string): Promise<PositionSummary> {
   const events = await getStore().events.forAccount(account, ["deposit", "withdraw"], 1000);
-  const sum = (kind: VaultEvent["kind"], field: "assets" | "shares") =>
-    events.filter((e) => e.kind === kind).reduce((total, e) => total + BigInt(e.data[field] ?? "0"), 0n).toString();
+  const costEvents = toCostEvents(events);
+
+  const [state, snaps] = await Promise.all([
+    vaultState().catch(() => null),
+    sharePriceHistory(0).catch(() => [] as Awaited<ReturnType<typeof sharePriceHistory>>),
+  ]);
+  const sharePrice = state?.sharePrice ?? UNIT;
+  const basis = computeCostBasis(costEvents, sharePrice);
+  const now = state ? { t: Date.parse(state.updatedAt), sharePrice } : undefined;
+  const series = valueSeries(
+    costEvents,
+    snaps.map((s) => ({ t: s.t, sharePrice: BigInt(s.sharePrice) })),
+    now,
+  );
+  const historyIncomplete = await detectIncompleteHistory(basis.shares, account);
+
   return {
-    deposited: sum("deposit", "assets"),
-    withdrawn: sum("withdraw", "assets"),
-    sharesIn: sum("deposit", "shares"),
-    sharesOut: sum("withdraw", "shares"),
+    deposited: basis.deposited.toString(),
+    withdrawn: basis.withdrawn.toString(),
+    sharesIn: basis.sharesIn.toString(),
+    sharesOut: basis.sharesOut.toString(),
+    costBasis: basis.costBasis.toString(),
+    currentValue: basis.currentValue.toString(),
+    realizedYield: basis.realizedYield.toString(),
+    unrealizedYield: basis.unrealizedYield.toString(),
+    earnedToDate: basis.earnedToDate.toString(),
     firstAt: events[0]?.at ?? null,
+    historyIncomplete,
+    valueSeries: serializePoints(series),
     events,
   };
 }
@@ -131,4 +217,12 @@ export function startActivity() {
   };
   tick();
   return setInterval(tick, POLL_MS);
+}
+
+/** CSV of one wallet's deposit/withdraw events (address already validated by the route). */
+export async function positionEventsCsv(account: string): Promise<string> {
+  const events = await recentActivity(1000, ["deposit", "withdraw"], account);
+  // recentActivity is newest-first; CSV is easier to read oldest-first.
+  const ordered = [...events].reverse();
+  return eventsToCsv(ordered.map((e) => ({ kind: e.kind, at: e.at, txHash: e.txHash, data: e.data })));
 }

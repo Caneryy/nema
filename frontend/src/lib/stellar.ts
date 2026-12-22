@@ -16,6 +16,8 @@ import {
   type xdr,
 } from "@stellar/stellar-sdk";
 import { config, SLIPPAGE_BPS } from "./config";
+import { e2eMocksEnabled } from "./e2e";
+import * as e2e from "./e2eStellar";
 import { applySlippage, planWithdraw, type WithdrawPlan } from "./withdrawPlan";
 
 const horizon = () => new Horizon.Server(config.horizonUrl);
@@ -38,6 +40,7 @@ const toStroops = (balance: string) => {
 };
 
 export async function accountStatus(address: string): Promise<AccountStatus> {
+  if (e2eMocksEnabled()) return e2e.e2eAccountStatus(address);
   const account = await horizon().loadAccount(address).catch(() => null);
   if (!account) {
     return { exists: false, hasUsdt0Trustline: false, hasNusdt0Trustline: false, usdt0: 0n, nusdt0: 0n };
@@ -58,6 +61,7 @@ export async function accountStatus(address: string): Promise<AccountStatus> {
 }
 
 export async function fundWithFriendbot(address: string) {
+  if (e2eMocksEnabled()) return e2e.e2eFundWithFriendbot(address);
   if (config.network !== "testnet") throw new Error("Friendbot is available on testnet only.");
   const res = await fetch(`https://friendbot.stellar.org/?addr=${encodeURIComponent(address)}`);
   if (!res.ok) throw new Error("Friendbot could not fund this account");
@@ -68,6 +72,7 @@ export async function fundWithFriendbot(address: string) {
  * be alone in their transaction, so this runs once, before the first deposit.
  */
 export async function buildTrustlines(address: string, status: AccountStatus): Promise<string> {
+  if (e2eMocksEnabled()) return e2e.e2eBuildTrustlines(address, status);
   const account = await horizon().loadAccount(address);
   const builder = new TransactionBuilder(account, { fee: BASE_FEE, networkPassphrase: config.networkPassphrase }).setTimeout(120);
   if (!status.hasUsdt0Trustline) builder.addOperation(Operation.changeTrust({ asset: usdt0() }));
@@ -76,6 +81,7 @@ export async function buildTrustlines(address: string, status: AccountStatus): P
 }
 
 export async function submitClassic(signedXdr: string) {
+  if (e2eMocksEnabled()) return e2e.e2eSubmitClassic(signedXdr);
   const tx = TransactionBuilder.fromXDR(signedXdr, config.networkPassphrase);
   return horizon().submitTransaction(tx);
 }
@@ -94,8 +100,10 @@ async function simulate<T>(op: xdr.Operation): Promise<T> {
   return scValToNative(sim.result.retval) as T;
 }
 
-export const previewDeposit = (assets: bigint) => simulate<bigint>(vault().call("preview_deposit", i128(assets)));
-export const previewWithdraw = (shares: bigint) => simulate<bigint>(vault().call("preview_withdraw", i128(shares)));
+export const previewDeposit = (assets: bigint) =>
+  e2eMocksEnabled() ? e2e.e2ePreviewDeposit(assets) : simulate<bigint>(vault().call("preview_deposit", i128(assets)));
+export const previewWithdraw = (shares: bigint) =>
+  e2eMocksEnabled() ? e2e.e2ePreviewWithdraw(shares) : simulate<bigint>(vault().call("preview_withdraw", i128(shares)));
 
 const withSlippage = (amount: bigint) => applySlippage(amount, SLIPPAGE_BPS);
 
@@ -106,11 +114,12 @@ const withSlippage = (amount: bigint) => applySlippage(amount, SLIPPAGE_BPS);
  * the caller; the contract only knows addresses.
  */
 export async function previewWithdrawPlan(shares: bigint, names: Record<string, string> = {}): Promise<WithdrawPlan> {
+  if (e2eMocksEnabled()) return e2e.e2ePreviewWithdrawPlan(shares);
   const [total, idle, infos, impairedList] = await Promise.all([
     previewWithdraw(shares),
-    simulate<bigint>(vault.call("idle_assets")),
-    simulate<{ address: string }[]>(vault.call("strategies")),
-    simulate<string[]>(vault.call("impaired_strategies")),
+    simulate<bigint>(vault().call("idle_assets")),
+    simulate<{ address: string }[]>(vault().call("strategies")),
+    simulate<string[]>(vault().call("impaired_strategies")),
   ]);
   const strategies = await Promise.all(
     infos.map(async ({ address: id }) => {
@@ -159,17 +168,20 @@ async function prepare(source: string, op: xdr.Operation): Promise<string> {
 }
 
 export async function buildDeposit(from: string, assets: bigint) {
+  if (e2eMocksEnabled()) return e2e.e2eBuildDeposit(from, assets);
   const minShares = withSlippage(await previewDeposit(assets));
   return prepare(from, vault().call("deposit", address(from), i128(assets), i128(minShares)));
 }
 
 export async function buildWithdraw(from: string, shares: bigint) {
+  if (e2eMocksEnabled()) return e2e.e2eBuildWithdraw(from, shares);
   const minAssets = withSlippage(await previewWithdraw(shares));
   return prepare(from, vault().call("withdraw", address(from), i128(shares), i128(minAssets)));
 }
 
 /** Sends a signed Soroban transaction and waits until it lands. Returns the hash. */
 export async function submitSoroban(signedXdr: string): Promise<string> {
+  if (e2eMocksEnabled()) return e2e.e2eSubmitSoroban(signedXdr);
   const tx = TransactionBuilder.fromXDR(signedXdr, config.networkPassphrase);
   const sent = await soroban().sendTransaction(tx);
   if (sent.status === "ERROR") throw new Error("The network rejected the transaction");

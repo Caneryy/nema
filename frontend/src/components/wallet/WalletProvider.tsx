@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { Networks } from "@creit.tech/stellar-wallets-kit/types";
 import { config } from "@/lib/config";
+import { e2eMocksEnabled } from "@/lib/e2e";
 
 type Kit = typeof import("@creit.tech/stellar-wallets-kit/sdk").StellarWalletsKit;
 
@@ -45,19 +46,28 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const [{ StellarWalletsKit }, { defaultModules }] = await Promise.all([
-        import("@creit.tech/stellar-wallets-kit/sdk"),
-        import("@creit.tech/stellar-wallets-kit/modules/utils"),
-      ]);
-      const savedWallet = storage("get");
+      const { StellarWalletsKit } = await import("@creit.tech/stellar-wallets-kit/sdk");
+
+      let modules;
+      let savedWallet = storage("get");
+
+      if (e2eMocksEnabled()) {
+        const { MockWalletModule, MOCK_WALLET_ID } = await import("@/testing/mockWalletModule");
+        modules = [new MockWalletModule()];
+        savedWallet = MOCK_WALLET_ID;
+      } else {
+        const { defaultModules } = await import("@creit.tech/stellar-wallets-kit/modules/utils");
+        modules = defaultModules();
+      }
+
       StellarWalletsKit.init({
-        modules: defaultModules(),
+        modules,
         network: config.networkPassphrase as Networks,
         selectedWalletId: savedWallet ?? undefined,
       });
       kitRef.current = StellarWalletsKit;
 
-      if (savedWallet) {
+      if (savedWallet && !e2eMocksEnabled()) {
         const restored = await StellarWalletsKit.getAddress().catch(() => null);
         if (!cancelled && restored) setAddress(restored.address);
       }
@@ -89,9 +99,29 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
     };
   }, [address, wrong, checkNetwork]);
 
+  // E2E: poll bridge wallet network so Playwright can flip it mid-test.
+  useEffect(() => {
+    if (!e2eMocksEnabled() || !address) return;
+    const id = setInterval(() => {
+      void checkNetwork();
+    }, 200);
+    return () => clearInterval(id);
+  }, [address, checkNetwork]);
+
   const connect = useCallback(async () => {
     const kit = kitRef.current;
     if (!kit) return;
+
+    // Skip the modal in E2E: select the mock module and fetch its address.
+    if (e2eMocksEnabled()) {
+      const { MOCK_WALLET_ID } = await import("@/testing/mockWalletModule");
+      kit.setWallet(MOCK_WALLET_ID);
+      const { address: next } = await kit.fetchAddress();
+      storage("set", MOCK_WALLET_ID);
+      setAddress(next);
+      return;
+    }
+
     const { address } = await kit.authModal();
     storage("set", kit.selectedModule.productId);
     setAddress(address);

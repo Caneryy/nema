@@ -109,6 +109,6 @@ Aquarius concentrated LP stratejisi, AQUA compound, Reflector ikinci oracle, mai
 - [x] Testnet deploy script'i (`scripts/deploy-testnet.sh`), canlı deploy + seed
 - [x] Backend: API, keeper, indexer, faucet; `npm run e2e` testnet'te geçti
 - [x] Frontend: ana sayfa (çizimsel hero + balık maskot), `/app` kasa, `/transparency`
-- [ ] Freighter ile tarayıcıdan manuel prova (Friendbot → setup → yatır → çek)
+- [x] Freighter ile tarayıcıdan manuel prova yerine: Playwright browser E2E (mock wallet + mocked API; `frontend` → `npm run e2e:browser`)
 - [ ] Hosting (Vercel + backend sunucusu), demo videosu
 - [ ] XOXNO testnet adresi gelirse: deploy script'inde `LENDING` yerine gerçek controller

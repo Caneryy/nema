@@ -66,7 +66,10 @@ async function loadState(): Promise<VaultState> {
     ]);
 
   const impaired = await read<string[]>(v, "impaired_strategies").catch(() => [] as string[]);
-  const strategyNames: Record<string, string> = { [contracts.strategyXoxno]: "XOXNO Lending" };
+  const strategyNames: Record<string, string> = {
+    [contracts.strategyXoxno]: "XOXNO Lending",
+    ...(contracts.strategyAquarius ? { [contracts.strategyAquarius]: "Aquarius USDT0/USDC LP" } : {}),
+  };
 
   const strategies = await Promise.all(
     infos.map(async (info): Promise<StrategyState> => {

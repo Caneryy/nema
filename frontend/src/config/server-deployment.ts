@@ -12,9 +12,16 @@ const schema = z.object({
   horizonUrl: z.url(),
   admin: z.string(),
   assets: z.object({ usdt0: asset.extend({ mock: z.boolean() }), nusdt0: asset }),
-  contracts: z.object({ vault: z.string(), strategyXoxno: z.string(), lending: z.string(), oracle: z.string() }),
+  contracts: z.object({
+    vault: z.string(),
+    strategyXoxno: z.string(),
+    lending: z.string(),
+    oracle: z.string(),
+    strategyAquarius: z.string().optional(),
+    aquariusPool: z.string().optional(),
+  }),
   lending: z.object({ mock: z.boolean(), hubId: z.number(), spokeId: z.number(), aprBps: z.number() }),
-  vault: z.object({ feeBps: z.number(), bufferBps: z.number(), targetBps: z.number() }),
+  vault: z.object({ feeBps: z.number(), bufferBps: z.number(), targetBps: z.number(), aquariusTargetBps: z.number().optional() }),
 });
 
 export function loadServerDeployment(env: NodeJS.ProcessEnv = process.env) {

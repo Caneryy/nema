@@ -1116,8 +1116,10 @@ name = "nema-integration-tests"
 version = "0.1.0"
 dependencies = [
  "nema-interfaces",
+ "nema-mock-aquarius",
  "nema-mock-lending",
  "nema-mock-oracle",
+ "nema-strategy-aquarius",
  "nema-strategy-xoxno",
  "nema-vault",
  "soroban-sdk",
@@ -1125,6 +1127,13 @@ dependencies = [
 
 [[package]]
 name = "nema-interfaces"
+version = "0.1.0"
+dependencies = [
+ "soroban-sdk",
+]
+
+[[package]]
+name = "nema-mock-aquarius"
 version = "0.1.0"
 dependencies = [
  "soroban-sdk",
@@ -1143,6 +1152,15 @@ name = "nema-mock-oracle"
 version = "0.1.0"
 dependencies = [
  "nema-interfaces",
+ "soroban-sdk",
+]
+
+[[package]]
+name = "nema-strategy-aquarius"
+version = "0.1.0"
+dependencies = [
+ "nema-interfaces",
+ "nema-mock-aquarius",
  "soroban-sdk",
 ]
 

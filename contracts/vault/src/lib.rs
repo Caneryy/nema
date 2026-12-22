@@ -90,7 +90,12 @@ impl NemaVault {
 
     /// Deposits `assets` from `from` and mints shares to `from`.
     /// Fails if fewer than `min_shares` would be minted.
-    pub fn deposit(env: Env, from: Address, assets: i128, min_shares: i128) -> Result<i128, VaultError> {
+    pub fn deposit(
+        env: Env,
+        from: Address,
+        assets: i128,
+        min_shares: i128,
+    ) -> Result<i128, VaultError> {
         from.require_auth();
         storage::extend_instance(&env);
         if assets <= 0 {
@@ -130,13 +135,23 @@ impl NemaVault {
         mint_shares(&env, &from, shares);
         storage::set_high_water(&env, &(storage::high_water(&env) + assets));
 
-        Deposited { from, assets, shares }.publish(&env);
+        Deposited {
+            from,
+            assets,
+            shares,
+        }
+        .publish(&env);
         Ok(shares)
     }
 
     /// Burns `shares` from `from` and pays out the underlying assets.
     /// Always available, even while paused or with the peg guard tripped.
-    pub fn withdraw(env: Env, from: Address, shares: i128, min_assets: i128) -> Result<i128, VaultError> {
+    pub fn withdraw(
+        env: Env,
+        from: Address,
+        shares: i128,
+        min_assets: i128,
+    ) -> Result<i128, VaultError> {
         from.require_auth();
         storage::extend_instance(&env);
         if shares <= 0 {
@@ -160,7 +175,12 @@ impl NemaVault {
         asset_client(&env).transfer(&env.current_contract_address(), &from, &assets);
         storage::set_high_water(&env, &(storage::high_water(&env) - assets).max(0));
 
-        Withdrawn { from, assets, shares }.publish(&env);
+        Withdrawn {
+            from,
+            assets,
+            shares,
+        }
+        .publish(&env);
         Ok(assets)
     }
 
@@ -311,20 +331,28 @@ impl NemaVault {
             return Err(VaultError::TooManyStrategies);
         }
         let client = StrategyClient::new(&env, &strategy);
-        if client.asset() != storage::asset(&env) || client.vault() != env.current_contract_address() {
+        if client.asset() != storage::asset(&env)
+            || client.vault() != env.current_contract_address()
+        {
             return Err(VaultError::StrategyMismatch);
         }
 
         let eta = env.ledger().timestamp() + storage::timelock(&env);
         storage::set_pending_strategy(&env, &strategy, Some(&PendingStrategy { cap_bps, eta }));
-        StrategyProposed { strategy, cap_bps, eta }.publish(&env);
+        StrategyProposed {
+            strategy,
+            cap_bps,
+            eta,
+        }
+        .publish(&env);
         Ok(eta)
     }
 
     pub fn activate_strategy(env: Env, strategy: Address) -> Result<(), VaultError> {
         require_admin(&env);
         storage::extend_instance(&env);
-        let pending = storage::pending_strategy(&env, &strategy).ok_or(VaultError::NoPendingStrategy)?;
+        let pending =
+            storage::pending_strategy(&env, &strategy).ok_or(VaultError::NoPendingStrategy)?;
         if env.ledger().timestamp() < pending.eta {
             return Err(VaultError::TimelockNotElapsed);
         }
@@ -460,7 +488,12 @@ impl NemaVault {
     }
 
     /// Fees already earned are accrued at the old rate before the change.
-    pub fn update_config(env: Env, fee_bps: u32, buffer_bps: u32, fee_recipient: Address) -> Result<(), VaultError> {
+    pub fn update_config(
+        env: Env,
+        fee_bps: u32,
+        buffer_bps: u32,
+        fee_recipient: Address,
+    ) -> Result<(), VaultError> {
         require_admin(&env);
         storage::extend_instance(&env);
         if fee_bps > MAX_FEE_BPS || buffer_bps as i128 > BPS {

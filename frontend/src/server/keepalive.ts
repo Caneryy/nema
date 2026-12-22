@@ -36,11 +36,13 @@ function contractsToKeep(): string[] {
   return [
     contracts.vault,
     contracts.strategyXoxno,
+    contracts.strategyAquarius,
+    contracts.aquariusPool,
     contracts.lending,
     contracts.oracle,
     assets.usdt0.contract,
     assets.nusdt0.contract,
-  ];
+  ].filter((id): id is string => Boolean(id));
 }
 
 /** Ledger key of a contract's code, from its wasm hash (LedgerEntryType 7 + hash). */
@@ -59,6 +61,19 @@ async function keysFor(id: string) {
 async function ledgersLeft(keys: xdr.LedgerKey[]) {
   const res = await getRpc().getLedgerEntries(...keys);
   return Math.min(...res.entries.map((e) => (e.liveUntilLedgerSeq ?? 0) - res.latestLedger));
+}
+
+/**
+ * Minimum instance (+ code, when present) ledgers remaining across Nema contracts.
+ * Used by keeper health alerts before archival.
+ */
+export async function minLedgersLeft(): Promise<number> {
+  let min = Number.POSITIVE_INFINITY;
+  for (const id of contractsToKeep()) {
+    const left = await ledgersLeft(await keysFor(id));
+    if (left < min) min = left;
+  }
+  return Number.isFinite(min) ? min : 0;
 }
 
 /**
