@@ -62,6 +62,19 @@ async function ledgersLeft(keys: xdr.LedgerKey[]) {
 }
 
 /**
+ * Minimum instance (+ code, when present) ledgers remaining across Nema contracts.
+ * Used by keeper health alerts before archival.
+ */
+export async function minLedgersLeft(): Promise<number> {
+  let min = Number.POSITIVE_INFINITY;
+  for (const id of CONTRACTS) {
+    const left = await ledgersLeft(await keysFor(id));
+    if (left < min) min = left;
+  }
+  return Number.isFinite(min) ? min : 0;
+}
+
+/**
  * Extends `keys` towards TARGET in one transaction, halving the step until
  * the rent fits MAX_FEE. Cheap entries go all the way at once.
  */

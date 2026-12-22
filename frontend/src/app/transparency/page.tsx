@@ -1,5 +1,6 @@
 import { History } from "@/components/transparency/History";
 import { PageHeader } from "@/components/layout/PageHeader";
+import { KeeperHealth } from "@/components/transparency/KeeperHealth";
 import { Badge, Card } from "@/components/ui/Card";
 import { config, explorer } from "@/lib/config";
 import { pages } from "@/lib/seo";
@@ -146,6 +147,8 @@ export default function TransparencyPage() {
             ))}
           </Card>
         </section>
+
+        <KeeperHealth />
       </div>
     </>
   );

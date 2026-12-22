@@ -13,6 +13,14 @@ const Env = z.object({
   CRON_SECRET: z.string().min(16).optional(),
   /** Optional Discord/Slack-compatible webhook for keeper risk alerts. */
   RISK_WEBHOOK_URL: z.url().optional(),
+  /** Optional Discord/Slack-compatible webhook for keeper health (failures / TTL). */
+  KEEPER_ALERT_WEBHOOK_URL: z.url().optional(),
+  /** Consecutive step failures before a health alert fires. */
+  KEEPER_ALERT_FAIL_THRESHOLD: z.coerce.number().int().positive().default(3),
+  /** Alert when any watched contract has ≤ this many ledgers of TTL left. */
+  KEEPER_TTL_ALERT_LEDGERS: z.coerce.number().int().positive().default(17_280),
+  /** Minimum ms between identical keeper health alerts. */
+  KEEPER_ALERT_COOLDOWN_MS: z.coerce.number().int().positive().default(6 * 60 * 60_000),
   KEEPER_ENABLED: z.stringbool().default(true),
   FAUCET_AMOUNT: z.coerce.number().positive().max(100_000).default(1_000),
   /** The Vercel Supabase integration sets SUPABASE_URL; NEXT_PUBLIC_ is the fallback. */

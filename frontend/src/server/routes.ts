@@ -12,6 +12,8 @@ import { usdt0Stats, yieldSources } from "./mainnet";
 import { history, realizedApy } from "./snapshots";
 import { serialize } from "./soroban";
 import { nudgeRebalance } from "./keeper";
+import { readKeeperStatus } from "./keeper-alerts";
+import { minLedgersLeft } from "./keepalive";
 import { tick } from "./tick";
 import { vaultAlerts } from "./vault-alerts";
 import { position, vaultState } from "./vault";
@@ -39,6 +41,15 @@ app.onError((err, c) => {
 app.route("/alerts", vaultAlerts);
 
 app.get("/health", (c) => c.json({ ok: true }));
+
+/**
+ * Public keeper health: per-step last success/failure, staleness, and TTL headroom.
+ * Never includes secrets or webhook URLs.
+ */
+app.get("/keeper/status", async (c) => {
+  const ledgersLeft = await minLedgersLeft().catch(() => null);
+  return c.json(await readKeeperStatus(ledgersLeft), 200, { "cache-control": cdn(30) });
+});
 
 /** Public deployment info: network, assets and contract ids. */
 app.get("/config", (c) => {
