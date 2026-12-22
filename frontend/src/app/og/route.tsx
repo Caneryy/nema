@@ -1,3 +1,4 @@
+import "@/server/bootstrap";
 import { loadOgStats } from "@/server/og-data";
 import { renderOg } from "@/server/og";
 

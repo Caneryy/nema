@@ -1,15 +1,33 @@
 {
   "compilerOptions": {
     "target": "ES2023",
-    "module": "NodeNext",
-    "moduleResolution": "NodeNext",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
     "resolveJsonModule": true,
+    "allowImportingTsExtensions": true,
     "verbatimModuleSyntax": true,
     "noEmit": true
   },
-  "include": ["src"]
+  "include": [
+    "src",
+    "../frontend/src/config/network.mts",
+    "../frontend/src/server/activity.ts",
+    "../frontend/src/server/cache.ts",
+    "../frontend/src/server/faucet.ts",
+    "../frontend/src/server/keepalive.ts",
+    "../frontend/src/server/keeper.ts",
+    "../frontend/src/server/log.ts",
+    "../frontend/src/server/mainnet.ts",
+    "../frontend/src/server/memory-store.ts",
+    "../frontend/src/server/risk.ts",
+    "../frontend/src/server/runtime.ts",
+    "../frontend/src/server/snapshots.ts",
+    "../frontend/src/server/soroban.ts",
+    "../frontend/src/server/store.ts",
+    "../frontend/src/server/vault.ts"
+  ]
 }

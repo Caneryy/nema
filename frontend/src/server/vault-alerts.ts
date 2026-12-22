@@ -3,7 +3,8 @@ import { nativeToScVal, StrKey } from "@stellar/stellar-sdk";
 import { Hono } from "hono";
 import { z } from "zod";
 import { config } from "./config";
-import { db, kv, must, VAULT } from "./db";
+import { db, must, VAULT } from "./db";
+import { kv } from "./store";
 import { read } from "./soroban";
 import { alertChallenge, alertTransition, verifyAlertSignature, type AlertState } from "./vault-alert-policy";
 

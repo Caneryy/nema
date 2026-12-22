@@ -15,8 +15,11 @@ import {
   rpc,
   scValToNative,
 } from "@stellar/stellar-sdk";
-import { config } from "../config.js";
-import { read } from "../lib/soroban.js";
+import { read } from "../../../frontend/src/server/soroban.ts";
+import { config } from "../config.ts";
+import { initNodeRuntime } from "../runtime.ts";
+
+initNodeRuntime();
 
 const { networkPassphrase, horizonUrl, rpcUrl, assets, contracts } = config.deployment;
 const horizon = new Horizon.Server(horizonUrl);

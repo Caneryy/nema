@@ -1,3 +1,4 @@
+import "./bootstrap";
 import { vaultState } from "./vault";
 import type { OgStats } from "./og";
 

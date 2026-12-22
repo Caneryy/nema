@@ -5,7 +5,7 @@
  */
 import { indexEvents } from "./activity";
 import { config } from "./config";
-import { kv } from "./db";
+import { kv } from "./store";
 import { runKeeper } from "./keeper";
 import { logger } from "./log";
 import { deliverVaultAlerts } from "./vault-alerts";

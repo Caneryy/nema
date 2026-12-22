@@ -26,14 +26,16 @@ HackMeridian 2026 · Lisbon. Product decisions live in `NEMA_BRIEF.md`; the buil
 | `contracts/mock-oracle` | SEP-40 feed for testnet (lets you simulate a depeg) |
 | `contracts/interfaces` | Shared `Strategy`, XOXNO controller and SEP-40 client traits |
 | `contracts/integration-tests` | Vault + adapter + mock lending, with real wallet auth trees |
-| `backend` | Hono API (mainnet stats, yields, vault state, faucet), keeper, event indexer |
-| `frontend` | Next.js 16 app: landing, `/app` vault, `/transparency` |
+| `frontend` | Next.js 16 app: landing, `/app` vault, `/transparency`, and the canonical server (`src/server`) |
+| `backend` | Thin Node entry for local `e2e` / `keeper:once`; imports the shared server modules |
 | `sdk` | `@nema/earn-sdk`: TypeScript SDK and embeddable `<nema-earn>` widget for wallets (see `sdk/README.md`) |
 | `scripts/deploy-testnet.sh` | Full testnet deployment; writes `deployments/testnet.json` |
 
 ## Run it
 
 Prerequisites: Rust with the `wasm32v1-none` target, Stellar CLI ≥ 27, Node ≥ 20.
+
+The **Vercel / Next.js runtime is canonical**. Keeper, indexer, vault reader, faucet and Soroban helpers live once in `frontend/src/server`. Storage is a single interface: Supabase `kv` (and related tables) on Vercel, in-memory (JSON files under `backend/data` for snapshots and events) for the Node process. Local `cd frontend && npm run dev` serves the UI and `/api` together.
 
 ```bash
 # 1. Contracts: test and build
@@ -42,17 +44,19 @@ cd contracts && cargo test && stellar contract build
 # 2. Deploy everything to testnet (fresh issuers each run, ~1 min)
 ./scripts/deploy-testnet.sh
 
-# 3. API + keeper + indexer  (http://localhost:8787)
-cd backend && npm install && npm run dev
-
-# 4. Web app  (http://localhost:3000)
+# 3. Web app + API  (http://localhost:3000)
 cd frontend && npm install && npm run dev
 
-# Optional: scripted user journey against testnet (needs the API running)
-cd backend && npm run e2e
+# Optional: same modules as a standalone Node API  (http://localhost:8787)
+cd backend && npm install && npm run dev
+
+# Optional: one keeper round, or the scripted user journey
+cd backend && npm run keeper:once
+cd frontend && npm run e2e          # against Next.js on :3000
+cd backend && npm run e2e           # against the Node API on :8787
 ```
 
-The deploy script writes `backend/.env` with only two keys: the keeper (permissionless calls, mock oracle) and the mock USDT0 issuer (faucet). The admin key never leaves the Stellar CLI keystore.
+The deploy script writes `backend/.env` with only two keys: the keeper (permissionless calls, mock oracle) and the mock USDT0 issuer (faucet). Copy those into `frontend/.env.local` for local Next.js. On Vercel, set the same secrets plus Supabase. Without Supabase, local Next.js uses the memory store. The admin key never leaves the Stellar CLI keystore.
 
 ## Security model
 
@@ -90,11 +94,11 @@ their email. Alerts can be turned off from the unsubscribe link in any message.
 ## Select a Stellar network
 
 Set `NEMA_NETWORK=testnet` (the default) or `NEMA_NETWORK=mainnet` at runtime.
-The standalone backend loads `deployments/<network>.json`; set
-`DEPLOYMENT_FILE` to override that path. The Next.js server ships a default
-testnet record and reads `NEMA_TESTNET_DEPLOYMENT_JSON` or
-`NEMA_MAINNET_DEPLOYMENT_JSON` from its runtime environment. Pass the contents of
-the corresponding deployment file. A mainnet deployment requires a real
+The Next.js server (canonical) ships a default testnet record and reads
+`NEMA_TESTNET_DEPLOYMENT_JSON` or `NEMA_MAINNET_DEPLOYMENT_JSON` from its
+runtime environment. The Node entry loads `deployments/<network>.json`; set
+`DEPLOYMENT_FILE` to override that path. Pass the contents of the
+corresponding deployment file. A mainnet deployment requires a real
 record. Use `deployments/mainnet.example.json` to assemble it after deployment.
 
 The deployment, network passphrase and asset contract IDs must agree. Mainnet

@@ -8,13 +8,12 @@
  * per alert).
  */
 import { type Keypair, nativeToScVal } from "@stellar/stellar-sdk";
-import { config } from "./config";
-import { kv } from "./db";
 import { logger } from "./log";
+import { getConfig } from "./runtime";
 import { invoke, read } from "./soroban";
+import { kv } from "./store";
 
 const log = logger("risk");
-const { contracts } = config.deployment;
 const ALERT_EVERY_MS = 6 * 60 * 60_000;
 
 async function alert(key: string, message: string) {
@@ -22,8 +21,9 @@ async function alert(key: string, message: string) {
   const last = await kv.get<{ at: number }>(`alert:${key}`);
   if (last && Date.now() - last.at < ALERT_EVERY_MS) return;
   await kv.set(`alert:${key}`, { at: Date.now() });
-  if (!config.RISK_WEBHOOK_URL) return;
-  await fetch(config.RISK_WEBHOOK_URL, {
+  const webhook = getConfig().RISK_WEBHOOK_URL;
+  if (!webhook) return;
+  await fetch(webhook, {
     method: "POST",
     headers: { "content-type": "application/json" },
     // `content` for Discord, `text` for Slack.
@@ -33,6 +33,7 @@ async function alert(key: string, message: string) {
 }
 
 export async function watchRisk(signer: Keypair) {
+  const { contracts } = getConfig().deployment;
   const strategies = await read<{ address: string }[]>(contracts.vault, "strategies");
   const impaired = await read<string[]>(contracts.vault, "impaired_strategies").catch(() => null);
 

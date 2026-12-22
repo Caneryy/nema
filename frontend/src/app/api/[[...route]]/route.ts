@@ -1,3 +1,4 @@
+import "@/server/bootstrap";
 import { app } from "@/server/routes";
 
 /** Keeper transactions wait for confirmation; give the cron round room. */

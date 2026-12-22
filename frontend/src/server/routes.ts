@@ -1,3 +1,4 @@
+import "./bootstrap";
 import { StrKey } from "@stellar/stellar-sdk";
 import { Hono } from "hono";
 import { after } from "next/server";

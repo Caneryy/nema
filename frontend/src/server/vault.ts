@@ -1,9 +1,8 @@
 import { nativeToScVal } from "@stellar/stellar-sdk";
-import { config } from "./config";
 import { cached } from "./cache";
+import { getConfig } from "./runtime";
 import { read } from "./soroban";
 
-const { contracts, assets } = config.deployment;
 const BPS = 10_000;
 
 export interface StrategyInfo {
@@ -39,20 +38,18 @@ export interface VaultState {
   updatedAt: string;
 }
 
-const STRATEGY_NAMES: Record<string, string> = {
-  [contracts.strategyXoxno]: "XOXNO Lending",
-};
-
 /** Unit enum variants decode as `[name]`. */
 const variant = <T extends string>(v: unknown) => (Array.isArray(v) ? v[0] : v) as T;
 
 async function strategyApr(address: string): Promise<number> {
+  const { contracts } = getConfig().deployment;
   if (address !== contracts.strategyXoxno) return 0;
   const market = await read<{ rate_bps: number }>(contracts.lending, "market");
   return Number(market.rate_bps);
 }
 
 async function loadState(): Promise<VaultState> {
+  const { contracts } = getConfig().deployment;
   const v = contracts.vault;
   const [totalAssets, totalShares, sharePrice, idleAssets, paused, guard, feeBps, bufferBps, unclaimed, infos] =
     await Promise.all([
@@ -69,6 +66,7 @@ async function loadState(): Promise<VaultState> {
     ]);
 
   const impaired = await read<string[]>(v, "impaired_strategies").catch(() => [] as string[]);
+  const strategyNames: Record<string, string> = { [contracts.strategyXoxno]: "XOXNO Lending" };
 
   const strategies = await Promise.all(
     infos.map(async (info): Promise<StrategyState> => {
@@ -78,7 +76,7 @@ async function loadState(): Promise<VaultState> {
         : await Promise.all([read<bigint>(info.address, "balance"), strategyApr(info.address)]);
       return {
         ...info,
-        name: STRATEGY_NAMES[info.address] ?? "Strategy",
+        name: strategyNames[info.address] ?? "Strategy",
         balance,
         aprBps,
         allocationBps: totalAssets > 0n ? Number((balance * BigInt(BPS)) / totalAssets) : 0,
@@ -107,6 +105,7 @@ async function loadState(): Promise<VaultState> {
 export const vaultState = cached(10_000, loadState);
 
 export async function position(address: string) {
+  const { contracts, assets } = getConfig().deployment;
   const addr = nativeToScVal(address, { type: "address" });
   const [shares, assetBalance] = await Promise.all([
     read<bigint>(assets.nusdt0.contract, "balance", [addr]).catch(() => 0n),

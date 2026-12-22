@@ -3,7 +3,7 @@
  * Stellar, and what its yield sources pay today.
  */
 import { z } from "zod";
-import { mainnet } from "./config";
+import { mainnet } from "./runtime";
 import { cached } from "./cache";
 
 const TEN_MINUTES = 10 * 60_000;

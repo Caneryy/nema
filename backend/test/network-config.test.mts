@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { Asset, Networks, StrKey } from "@stellar/stellar-sdk";
-import { allowsMockControls, parseNetwork, verifyDeployment, verifyMainnetLedger, type Deployment } from "../../frontend/src/config/network.mjs";
+import { allowsMockControls, parseNetwork, verifyDeployment, verifyMainnetLedger, type Deployment } from "../../frontend/src/config/network.mts";
 
 const testnet = JSON.parse(readFileSync(new URL("../../deployments/testnet.json", import.meta.url), "utf8")) as Deployment;
 const stellar = {

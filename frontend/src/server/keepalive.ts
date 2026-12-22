@@ -16,12 +16,11 @@ import {
   rpc,
   xdr,
 } from "@stellar/stellar-sdk";
-import { config } from "./config";
 import { logger } from "./log";
-import { server } from "./soroban";
+import { getConfig } from "./runtime";
+import { getRpc } from "./soroban";
 
 const log = logger("keepalive");
-const { networkPassphrase, contracts, assets } = config.deployment;
 
 /** The contracts' own BUMP: 60 days of ledgers. */
 const TARGET = 60 * 17_280;
@@ -32,14 +31,17 @@ const MAX_FEE_STROOPS = 1_500_000_000;
 /** Never split an extension into pieces shorter than ~1 hour. */
 const MIN_STEP = 720;
 
-const CONTRACTS = [
-  contracts.vault,
-  contracts.strategyXoxno,
-  contracts.lending,
-  contracts.oracle,
-  assets.usdt0.contract,
-  assets.nusdt0.contract,
-];
+function contractsToKeep(): string[] {
+  const { contracts, assets } = getConfig().deployment;
+  return [
+    contracts.vault,
+    contracts.strategyXoxno,
+    contracts.lending,
+    contracts.oracle,
+    assets.usdt0.contract,
+    assets.nusdt0.contract,
+  ];
+}
 
 /** Ledger key of a contract's code, from its wasm hash (LedgerEntryType 7 + hash). */
 const codeKey = (hash: Uint8Array) =>
@@ -47,7 +49,7 @@ const codeKey = (hash: Uint8Array) =>
 
 async function keysFor(id: string) {
   const contract = new Contract(id);
-  const instance = await server.getContractInstance(id);
+  const instance = await getRpc().getContractInstance(id);
   const exe = instance.executable as { wasmHash?: { value: Uint8Array } };
   // Asset contracts (SAC) are built in and have no code entry.
   return exe.wasmHash ? [contract.getFootprint(), codeKey(exe.wasmHash.value)] : [contract.getFootprint()];
@@ -55,7 +57,7 @@ async function keysFor(id: string) {
 
 /** Ledgers left before the first of `keys` expires. */
 async function ledgersLeft(keys: xdr.LedgerKey[]) {
-  const res = await server.getLedgerEntries(...keys);
+  const res = await getRpc().getLedgerEntries(...keys);
   return Math.min(...res.entries.map((e) => (e.liveUntilLedgerSeq ?? 0) - res.latestLedger));
 }
 
@@ -64,6 +66,8 @@ async function ledgersLeft(keys: xdr.LedgerKey[]) {
  * the rent fits MAX_FEE. Cheap entries go all the way at once.
  */
 async function extend(signer: Keypair, keys: xdr.LedgerKey[], left: number) {
+  const server = getRpc();
+  const { networkPassphrase } = getConfig().deployment;
   let step = TARGET - left;
   let extendTo: number;
   let tx;
@@ -93,7 +97,7 @@ async function extend(signer: Keypair, keys: xdr.LedgerKey[], left: number) {
  */
 export async function keepAlive(signer: Keypair, maxTx = 6) {
   let sent = 0;
-  for (const id of CONTRACTS) {
+  for (const id of contractsToKeep()) {
     const keys = await keysFor(id);
     while (sent < maxTx) {
       const left = await ledgersLeft(keys);

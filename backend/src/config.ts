@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { Asset, StrKey } from "@stellar/stellar-sdk";
 import { z } from "zod";
-import { parseNetwork, verifyDeployment } from "../../frontend/src/config/network.mjs";
+import { parseNetwork, verifyDeployment } from "../../frontend/src/config/network.mts";
 
 const contractId = z.string().regex(/^C[A-Z2-7]{55}$/);
 const accountId = z.string().regex(/^G[A-Z2-7]{55}$/);
@@ -41,6 +41,7 @@ const Env = z.object({
   KEEPER_INTERVAL_SECONDS: z.coerce.number().min(30).default(300),
   SNAPSHOT_INTERVAL_SECONDS: z.coerce.number().min(30).default(300),
   FAUCET_AMOUNT: z.coerce.number().positive().max(100_000).default(1_000),
+  RISK_WEBHOOK_URL: z.url().optional(),
   DATA_DIR: z.string().default("data"),
 });
 
@@ -59,14 +60,3 @@ export const config = {
   ...env,
   deployment,
 };
-
-/** Mainnet references from NEMA_BRIEF.md (verified on StellarExpert). */
-export const mainnet = {
-  usdt0: {
-    code: "USDT0",
-    issuer: "GATISXX6BZ6NC7IKQBY37CJD4SOZL3CYZJWXEDG6JVIY4WBS6KXJHN6Q",
-    contract: "CBSJZEIO5C7KC2SF3MKSNXXJSW5G3VTNBX4ATMKUI3B2MR4JKM4R26YF",
-  },
-  xoxnoController: "CAUCMIN5KSXEVZ7NMXR3LZATGD5EFIEUI5XWTFLYRO2R5OTXI22WE5JX",
-  aquariusUsdt0UsdcPool: "CCJHUCHZ2DC6MP7LMGQJYSENNTGIFWU4J4TCGFYYDLAC5LTD4YMF6HSQ",
-} as const;

@@ -1,12 +1,15 @@
 import { rpc, xdr } from "@stellar/stellar-sdk";
-import { verifyMainnetLedger } from "../../frontend/src/config/network.mjs";
 import { serve } from "@hono/node-server";
-import { app } from "./api/routes.js";
-import { config } from "./config.js";
-import { startActivity } from "./indexer/activity.js";
-import { startSnapshots } from "./indexer/snapshots.js";
-import { startKeeper } from "./keeper/keeper.js";
-import { logger } from "./lib/log.js";
+import { verifyMainnetLedger } from "../../frontend/src/config/network.mts";
+import { startActivity } from "../../frontend/src/server/activity.ts";
+import { startKeeper } from "../../frontend/src/server/keeper.ts";
+import { logger } from "../../frontend/src/server/log.ts";
+import { startSnapshots } from "../../frontend/src/server/snapshots.ts";
+import { app } from "./api/routes.ts";
+import { config } from "./config.ts";
+import { initNodeRuntime } from "./runtime.ts";
+
+initNodeRuntime();
 
 const log = logger("nema");
 
@@ -17,8 +20,8 @@ await verifyMainnetLedger(
   id => rpcServer.getContractData(id, xdr.ScVal.scvLedgerKeyContractInstance()),
 );
 
-const timers = [startSnapshots(), startActivity()];
-if (config.KEEPER_ENABLED) timers.push(startKeeper());
+const timers = [startSnapshots(config.SNAPSHOT_INTERVAL_SECONDS), startActivity()];
+if (config.KEEPER_ENABLED) timers.push(startKeeper(config.KEEPER_INTERVAL_SECONDS));
 
 const server = serve({ fetch: app.fetch, port: config.PORT }, ({ port }) => {
   log.info(`API on http://localhost:${port} · vault ${config.deployment.contracts.vault} (${config.deployment.network})`);
