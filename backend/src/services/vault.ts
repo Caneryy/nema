@@ -39,6 +39,7 @@ export interface VaultState {
 
 const STRATEGY_NAMES: Record<string, string> = {
   [contracts.strategyXoxno]: "XOXNO Lending",
+  ...(contracts.strategyAquarius ? { [contracts.strategyAquarius]: "Aquarius USDT0/USDC LP" } : {}),
 };
 
 /** Unit enum variants decode as `[name]`. */

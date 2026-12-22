@@ -14,6 +14,8 @@ HackMeridian 2026 · Lisbon. Product decisions live in `NEMA_BRIEF.md`; the buil
                     ▼
             XoxnoStrategy ──► XOXNO controller (mainnet)
                           └─► MockLending  (testnet, same interface)
+            AquariusStrategy ─► Aquarius USDT0/USDC pool (mainnet)
+                          └─► MockAquarius (testnet, same pool surface)
 ```
 
 ## Repository
@@ -22,7 +24,9 @@ HackMeridian 2026 · Lisbon. Product decisions live in `NEMA_BRIEF.md`; the buil
 |---|---|
 | `contracts/vault` | The vault: deposit/withdraw, share math, performance fee, caps, timelocked strategies, pause, peg guard |
 | `contracts/strategy-xoxno` | XOXNO adapter (owns one XOXNO account, pre-authorizes the pool pull) |
+| `contracts/strategy-aquarius` | Aquarius LP adapter: single-sided USDT0 entry/exit, conservative `balance()` |
 | `contracts/mock-lending` | XOXNO-compatible controller for testnet (interest from a funded reserve) |
+| `contracts/mock-aquarius` | Aquarius-compatible constant-product pool for testnet |
 | `contracts/mock-oracle` | SEP-40 feed for testnet (lets you simulate a depeg) |
 | `contracts/interfaces` | Shared `Strategy`, XOXNO controller and SEP-40 client traits |
 | `contracts/integration-tests` | Vault + adapter + mock lending, with real wallet auth trees |
@@ -70,7 +74,7 @@ The deploy script writes `backend/.env` with only two keys: the keeper (permissi
 
 - USDT0 is mainnet-only, so testnet uses **mock USDT0**. XOXNO's testnet addresses were not available, so **MockLending** implements the same controller interface and the real `strategy-xoxno` adapter runs unchanged. Its rate mirrors XOXNO's live mainnet USDT0 rate (0.76%).
 - The landing page's numbers (trustlines, funded accounts, yields) are **live mainnet data**.
-- Realistic vault APY today is ~0.4–0.8%. Aquarius LP is the next strategy, shown as "next".
+- Realistic vault APY today is ~0.4–0.8%. When `strategyAquarius` is present in the deployment record, Aquarius appears as a live allocation; otherwise the UI still marks it as "next".
 - Contracts are unaudited.
 
 ## Mainnet reference addresses

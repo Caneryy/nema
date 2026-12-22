@@ -4,7 +4,9 @@ members = [
     "interfaces",
     "vault",
     "strategy-xoxno",
+    "strategy-aquarius",
     "mock-lending",
+    "mock-aquarius",
     "mock-oracle",
     "integration-tests",
 ]
