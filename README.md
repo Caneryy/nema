@@ -56,6 +56,9 @@ cd frontend && npm install && npm run dev
 
 # Optional: scripted user journey against testnet (needs the API running)
 cd backend && npm run e2e
+
+# Browser UI e2e (mocked Stellar Wallets Kit + local API stubs; no real funds)
+cd frontend && npm run e2e:browser
 ```
 
 The deploy script writes `backend/.env` with only two keys: the keeper (permissionless calls, mock oracle) and the mock USDT0 issuer (faucet). The admin key never leaves the Stellar CLI keystore.
