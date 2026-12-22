@@ -64,12 +64,26 @@ export interface VaultEvent {
   at: string;
 }
 
+export interface PositionValuePoint {
+  t: number;
+  value: string;
+  netInvested: string;
+  shares: string;
+}
+
 export interface PositionSummary {
   deposited: string;
   withdrawn: string;
   sharesIn: string;
   sharesOut: string;
+  costBasis: string;
+  currentValue: string;
+  realizedYield: string;
+  unrealizedYield: string;
+  earnedToDate: string;
   firstAt: string | null;
+  historyIncomplete: boolean;
+  valueSeries: PositionValuePoint[];
   events: VaultEvent[];
 }
 

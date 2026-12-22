@@ -8,8 +8,8 @@ import { useAccruing } from "./hooks";
 const ONE = 10_000_000n;
 
 /**
- * The connected wallet's three numbers: balance, earnings, shares. Lifetime
- * totals and the vault's own numbers live in the chart next to it.
+ * The connected wallet's three numbers: balance, earned-to-date, shares.
+ * Realized / unrealized breakdown comes from average-cost accounting on the server.
  */
 export function Stats({
   vault,
@@ -45,13 +45,13 @@ export function Stats({
   }
 
   const value = price !== null ? (shares * price) / ONE : null;
-  const deposited = summary ? BigInt(summary.deposited) : null;
-  const withdrawn = summary ? BigInt(summary.withdrawn) : 0n;
-  // History lags the chain for a few seconds after a transaction; until the
-  // shares it accounts for match the wallet, earnings would be wrong, so wait.
+  // Prefer server cost-basis when indexed shares match the wallet; otherwise wait.
   const inSync = summary !== undefined && BigInt(summary.sharesIn) - BigInt(summary.sharesOut) === shares;
-  const earned = inSync && value !== null && deposited !== null ? value + withdrawn - deposited : null;
-  const earnedPct = earned !== null && deposited ? (Number(earned) / Number(deposited)) * 100 : null;
+  const earned = inSync && summary ? BigInt(summary.earnedToDate) : null;
+  const realized = inSync && summary ? BigInt(summary.realizedYield) : null;
+  const unrealized = inSync && summary ? BigInt(summary.unrealizedYield) : null;
+  const deposited = summary ? BigInt(summary.deposited) : null;
+  const earnedPct = earned !== null && deposited && deposited > 0n ? (Number(earned) / Number(deposited)) * 100 : null;
 
   return (
     <Card className="p-6 sm:p-7">
@@ -70,7 +70,7 @@ export function Stats({
           info="What your nUSDT0 is worth right now, growing live. You can withdraw it all at any time."
         />
         <Stat
-          label="Earned"
+          label="Earned to date"
           value={
             earned !== null ? (
               <span className={earned >= 0n ? "text-emerald-600" : "text-red-600"}>
@@ -89,7 +89,7 @@ export function Stats({
               "—"
             )
           }
-          info="All-time earnings: your balance now, plus everything you withdrew, minus everything you deposited. The % is on what you deposited."
+          info="Realized yield from withdrawals plus unrealized yield on shares you still hold, using average cost basis."
         />
         <Stat
           label="You hold"
@@ -102,6 +102,27 @@ export function Stats({
           info="Your share of the vault. The count stays the same; each nUSDT0 is worth more USDT0 over time."
         />
       </div>
+      {realized !== null && unrealized !== null && (realized !== 0n || unrealized !== 0n || earned !== 0n) && (
+        <p className="tabular mt-4 text-[13px] text-muted">
+          Realized{" "}
+          <span className={realized >= 0n ? "text-emerald-600" : "text-red-600"}>
+            {realized >= 0n ? "+" : ""}
+            {formatAmount(realized, 7)}
+          </span>
+          {" · "}
+          Unrealized{" "}
+          <span className={unrealized >= 0n ? "text-emerald-600" : "text-red-600"}>
+            {unrealized >= 0n ? "+" : ""}
+            {formatAmount(unrealized, 7)}
+          </span>
+          {summary && (
+            <>
+              {" · "}
+              Cost basis <span className="text-ink">{formatAmount(summary.costBasis, 2)}</span> USDT0
+            </>
+          )}
+        </p>
+      )}
     </Card>
   );
 }

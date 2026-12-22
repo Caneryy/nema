@@ -32,53 +32,26 @@ const timeLabel = (t: number, withTime: boolean) =>
   );
 
 /**
- * Earnings over time for one wallet: at each share-price sample, what its
- * nUSDT0 was worth minus what it had put in (net of withdrawals). Deposits
- * don't show up as jumps, only yield does.
+ * Position value over time for one wallet from the server value series, with
+ * deposit/withdraw markers overlaid from the event list.
  */
-function earningsSeries(
-  snapshots: Snapshot[],
-  summary: PositionSummary,
-  now: { t: number; shares: bigint; price: bigint },
-) {
-  const events = summary.events.map((e) => ({
-    t: new Date(e.at).getTime(),
-    kind: e.kind as "deposit" | "withdraw",
-    shares: Number(e.data.shares ?? 0) * (e.kind === "deposit" ? 1 : -1),
-    assets: Number(e.data.assets ?? 0) * (e.kind === "deposit" ? 1 : -1),
-  }));
-  if (!events.length) return [];
-  const start = events[0]!.t;
-  const at = (t: number) => {
-    let shares = 0;
-    let net = 0;
-    for (const e of events) {
-      if (e.t > t) break;
-      shares += e.shares;
-      net += e.assets;
-    }
-    return { shares, net };
-  };
-  const points: Point[] = snapshots
-    .filter((s) => s.t >= start)
-    .map((s) => {
-      const { shares, net } = at(s.t);
-      return { t: s.t, v: (shares * Number(s.sharePrice)) / STROOPS / STROOPS - net / STROOPS };
+function valueChartPoints(summary: PositionSummary, rangeSince: number): Point[] {
+  const eventAt = new Map(
+    summary.events.map((e) => [
+      new Date(e.at).getTime(),
+      { kind: e.kind as "deposit" | "withdraw", assets: Number(e.data.assets ?? 0) / STROOPS },
+    ]),
+  );
+  return summary.valueSeries
+    .filter((p) => p.t >= rangeSince)
+    .map((p) => {
+      const event = eventAt.get(p.t);
+      return {
+        t: p.t,
+        v: Number(p.value) / STROOPS,
+        event: event ? { kind: event.kind, assets: event.assets } : undefined,
+      };
     });
-  // A marker at each deposit/withdrawal, valued at the last price sample before it.
-  const priceAt = (t: number) =>
-    Number([...snapshots].reverse().find((s) => s.t <= t)?.sharePrice ?? snapshots[0]?.sharePrice ?? now.price);
-  for (const e of events) {
-    const { shares, net } = at(e.t);
-    points.push({
-      t: e.t,
-      v: (shares * priceAt(e.t)) / STROOPS / STROOPS - net / STROOPS,
-      event: { kind: e.kind, assets: Math.abs(e.assets) / STROOPS },
-    });
-  }
-  const { net } = at(now.t);
-  points.push({ t: now.t, v: (Number(now.shares) * Number(now.price)) / STROOPS / STROOPS - net / STROOPS });
-  return points.sort((a, b) => a.t - b.t);
 }
 
 function niceDecimals(span: number) {
@@ -86,7 +59,7 @@ function niceDecimals(span: number) {
   return Math.min(7, Math.max(2, Math.ceil(-Math.log10(span)) + 1));
 }
 
-/** Your earnings (or the vault's share price) over time, with axes and a hover readout. */
+/** Your position value (or the vault's share price) over time, with axes and a text alternative. */
 export function PriceChart({
   summary,
   shares,
@@ -105,26 +78,28 @@ export function PriceChart({
   now: number | null;
 }) {
   const [range, setRange] = useState<Range>("7d");
-  const canShowYou = shares !== null && !!summary && summary.events.length > 0 && livePrice !== null;
+  const canShowYou =
+    shares !== null && !!summary && summary.valueSeries.length > 0 && livePrice !== null;
   const [picked, setPicked] = useState<View>("you");
   const view: View = canShowYou ? picked : "vault";
   const { data } = useApi<Snapshot[]>(`/api/vault/history?range=${range}`, 600_000);
   const [hover, setHover] = useState<number | null>(null);
 
+  const rangeSince = useMemo(() => {
+    if (range === "all") return 0;
+    const end = now ?? Date.now();
+    return end - (range === "24h" ? 86_400_000 : 604_800_000);
+  }, [range, now]);
+
   const points: Point[] = useMemo(() => {
-    const snaps = data ?? [];
-    if (view === "you" && summary && shares !== null && livePrice !== null && now !== null) {
-      const since = range === "all" ? 0 : (now ?? 0) - (range === "24h" ? 86_400_000 : 604_800_000);
-      return earningsSeries(snaps, summary, { t: now, shares, price: livePrice }).filter((p) => p.t >= since);
-    }
-    return snaps.map((s) => ({ t: s.t, v: Number(s.sharePrice) / STROOPS }));
-  }, [data, view, summary, shares, livePrice, now, range]);
+    if (view === "you" && summary) return valueChartPoints(summary, rangeSince);
+    return (data ?? []).map((s) => ({ t: s.t, v: Number(s.sharePrice) / STROOPS }));
+  }, [data, view, summary, rangeSince]);
 
   const geo = useMemo(() => {
     if (points.length < 2) return null;
     const [x0, x1] = [points[0]!.t, points.at(-1)!.t];
     let [y0, y1] = [Math.min(...points.map((p) => p.v)), Math.max(...points.map((p) => p.v))];
-    // Earnings start at zero; keep zero on the axis so growth reads honestly.
     if (view === "you") y0 = Math.min(0, y0);
     const pad = (y1 - y0) * 0.12 || Math.abs(y1) * 0.001 || 1e-6;
     y0 -= view === "you" && y0 === 0 ? 0 : pad;
@@ -143,12 +118,31 @@ export function PriceChart({
   const headline =
     view === "you"
       ? last !== undefined
-        ? `${last >= 0 ? "+" : ""}${last.toFixed(7)} USDT0 earned`
-        : "No earnings yet"
+        ? `${formatAmount(BigInt(Math.round(last * STROOPS)), 7)} USDT0 value`
+        : "No position yet"
       : vaultTotal !== null && apyBps !== null
         ? `${formatAmount(vaultTotal, 2)} USDT0 in the vault · ${(apyBps / 100).toFixed(2)}% net APY`
         : "Sampled every 10 minutes";
   const priceChange = view === "vault" && first && last ? ((last - first) / first) * 100 : null;
+
+  const textAltRows = useMemo(() => {
+    if (view !== "you" || !summary || points.length === 0) return [];
+    // Keep the text alternative short: first, mid, last, plus any event markers.
+    const picks = new Set<number>([0, Math.floor((points.length - 1) / 2), points.length - 1]);
+    points.forEach((p, i) => {
+      if (p.event) picks.add(i);
+    });
+    return [...picks]
+      .sort((a, b) => a - b)
+      .map((i) => points[i]!)
+      .map((p) => ({
+        when: timeLabel(p.t, shownTime),
+        value: p.v.toFixed(7),
+        note: p.event
+          ? `${p.event.kind === "deposit" ? "Deposited" : "Withdrew"} ${p.event.assets.toFixed(2)} USDT0`
+          : undefined,
+      }));
+  }, [view, summary, points, shownTime]);
 
   function onMove(e: React.PointerEvent<HTMLDivElement>) {
     if (!geo) return;
@@ -166,7 +160,7 @@ export function PriceChart({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h3 className="font-display text-[22px] uppercase leading-tight">
-            <Caps>{view === "you" ? "Your earnings" : "nUSDT0 share price"}</Caps>
+            <Caps>{view === "you" ? "Your value" : "nUSDT0 share price"}</Caps>
           </h3>
           <p
             className={`tabular mt-0.5 text-[14px] font-semibold ${view === "you" ? "text-emerald-600" : "text-ink/70"}`}
@@ -301,7 +295,7 @@ export function PriceChart({
                     )}
                     <div className="font-semibold">
                       {view === "you"
-                        ? `${hovered.v >= 0 ? "+" : ""}${hovered.v.toFixed(7)} USDT0`
+                        ? `${hovered.v.toFixed(7)} USDT0`
                         : `1 nUSDT0 = ${hovered.v.toFixed(7)}`}
                     </div>
                   </div>
@@ -310,7 +304,7 @@ export function PriceChart({
             </>
           ) : (
             <div className="label grid h-full place-items-center rounded border-2 border-dashed border-ink/30 text-[16px] text-muted">
-              {view === "you" ? "Your earnings appear after your first deposit" : "Collecting price samples…"}
+              {view === "you" ? "Your value appears after your first deposit" : "Collecting price samples…"}
             </div>
           )}
         </div>
@@ -330,18 +324,54 @@ export function PriceChart({
         </div>
       )}
       {view === "you" && summary ? (
-        <div className="label mt-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-[14px] text-muted">
-          <span>All time</span>
-          <span className="flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full border border-ink" style={{ background: EVENT_COLOR.deposit }} />
-            Deposited <span className="tabular text-ink">{formatAmount(summary.deposited, 2)}</span>
-          </span>
-          <span className="flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full border border-ink" style={{ background: EVENT_COLOR.withdraw }} />
-            Withdrawn <span className="tabular text-ink">{formatAmount(summary.withdrawn, 2)}</span>
-          </span>
-          <span>USDT0</span>
-        </div>
+        <>
+          <div className="label mt-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-[14px] text-muted">
+            <span>All time</span>
+            <span className="flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-full border border-ink" style={{ background: EVENT_COLOR.deposit }} />
+              Deposited <span className="tabular text-ink">{formatAmount(summary.deposited, 2)}</span>
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-full border border-ink" style={{ background: EVENT_COLOR.withdraw }} />
+              Withdrawn <span className="tabular text-ink">{formatAmount(summary.withdrawn, 2)}</span>
+            </span>
+            <span>USDT0</span>
+          </div>
+          {textAltRows.length > 0 && (
+            <table className="sr-only">
+              <caption>Your vault position value over time</caption>
+              <thead>
+                <tr>
+                  <th scope="col">When</th>
+                  <th scope="col">Value (USDT0)</th>
+                  <th scope="col">Note</th>
+                </tr>
+              </thead>
+              <tbody>
+                {textAltRows.map((row) => (
+                  <tr key={`${row.when}-${row.value}`}>
+                    <td>{row.when}</td>
+                    <td>{row.value}</td>
+                    <td>{row.note ?? ""}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          {textAltRows.length > 0 && (
+            <details className="mt-3 text-[13px] text-muted">
+              <summary className="cursor-pointer select-none text-ink/80 hover:text-ink">Text alternative</summary>
+              <ol className="mt-2 list-decimal space-y-1 pl-5">
+                {textAltRows.map((row) => (
+                  <li key={`alt-${row.when}-${row.value}`}>
+                    <span className="tabular">{row.when}</span>: {row.value} USDT0
+                    {row.note ? ` (${row.note})` : ""}
+                  </li>
+                ))}
+              </ol>
+            </details>
+          )}
+        </>
       ) : (
         <p className="tabular mt-3 text-[12px] text-muted">
           1 nUSDT0 in USDT0

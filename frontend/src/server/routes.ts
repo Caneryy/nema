@@ -3,7 +3,7 @@ import { Hono } from "hono";
 import { after } from "next/server";
 import { z } from "zod";
 import { toCsv } from "@/lib/transparency/csv";
-import { indexEvents, indexIfStale, positionSummary, recentActivity } from "./activity";
+import { indexEvents, indexIfStale, positionEventsCsv, positionSummary, recentActivity } from "./activity";
 import { config } from "./config";
 import { drip, FaucetError } from "./faucet";
 import { daysBefore, DEFAULT_RANGE_DAYS, dailyHistory, MAX_RANGE_DAYS, reconciliation, utcToday } from "./history";
@@ -143,8 +143,8 @@ app.get("/positions/:address/history", async (c) => {
 });
 
 /**
- * Lifetime totals for one wallet. `?fresh` (sent right after the user's own
- * transaction) indexes the chain first and skips every cache.
+ * Lifetime totals + average-cost PnL for one wallet. `?fresh` (sent right after
+ * the user's own transaction) indexes the chain first and skips every cache.
  */
 app.get("/positions/:address/summary", async (c) => {
   const address = c.req.param("address");
@@ -152,6 +152,19 @@ app.get("/positions/:address/summary", async (c) => {
   const fresh = c.req.query("fresh") !== undefined;
   await (fresh ? indexEvents() : indexIfStale())?.catch((err) => log.warn("index failed", String(err)));
   return c.json(await positionSummary(address), 200, { "cache-control": fresh ? "no-store" : cdn(10) });
+});
+
+/** CSV export of one wallet's deposits and withdrawals. */
+app.get("/positions/:address/export.csv", async (c) => {
+  const address = c.req.param("address");
+  if (!StrKey.isValidEd25519PublicKey(address)) return c.json({ error: "invalid_address" }, 400);
+  await indexIfStale()?.catch((err) => log.warn("index failed", String(err)));
+  const csv = await positionEventsCsv(address);
+  return c.newResponse(csv, 200, {
+    "content-type": "text/csv; charset=utf-8",
+    "content-disposition": `attachment; filename="nema-${address.slice(0, 8)}-events.csv"`,
+    "cache-control": "no-store",
+  });
 });
 
 app.post("/faucet", async (c) => {

@@ -109,6 +109,13 @@ export function VaultApp() {
           />
         </div>
 
+        {address && summary.data?.historyIncomplete && !outOfSync && (
+          <p className="mt-4 rounded-2xl border-2 border-ink/15 bg-paper px-4 py-3 text-[14px] text-muted">
+            Position history looks incomplete for this wallet. Cost basis and earned-to-date may be wrong until the
+            indexer backfills missing events (RPC only keeps a short window).
+          </p>
+        )}
+
         <div className="mt-8 grid items-start gap-8 lg:grid-cols-[420px_1fr]">
           <div className="lg:sticky lg:top-6">
             <ActionCard
@@ -130,7 +137,13 @@ export function VaultApp() {
               apyBps={state?.netAprBps ?? null}
             />
             <Allocation vault={state} />
-            {address && <Activity refreshKey={refreshKey} account={address} />}
+            {address && (
+              <Activity
+                refreshKey={refreshKey}
+                account={address}
+                historyIncomplete={!!summary.data?.historyIncomplete && !outOfSync}
+              />
+            )}
             <Activity refreshKey={refreshKey} />
           </div>
         </div>
