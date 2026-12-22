@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "tsx --test \"src/**/*.test.{ts,tsx}\"",
+    "test": "node --conditions=react-server --experimental-test-module-mocks --import tsx --test \"src/**/*.test.{ts,tsx}\"",
+    "test:server": "node --conditions=react-server --experimental-test-module-mocks --import tsx --test src/server/snapshots.test.ts src/server/activity.test.ts src/server/faucet.test.ts src/server/keeper.test.ts src/server/tick.test.ts src/server/routes.test.ts",
     "e2e": "tsx scripts/e2e.mts",
     "db:import": "DOTENV_CONFIG_PATH=.env.local tsx scripts/import-json.mts",
     "reconcile": "tsx scripts/reconcile.mts"
